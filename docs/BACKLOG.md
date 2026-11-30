@@ -1,9 +1,12 @@
 # Backlog
 
+El objetivo interno es verificar ambos módulos durante el primer mes. El trabajo específico de los demás servicios queda en el portafolio posterior. [Matriz de requisitos](REQUIREMENTS.md)
+
 | Estado | Trabajo |
 | --- | --- |
 | Confirmado | Definir usuarios, membresías de cuenta, perfiles, permisos y reglas de auditoría. Implementar y probar el aislamiento multicliente. |
-| Confirmado | Diseñar, documentar y entregar Asistencia Legal Automovilística y Gestoría Vehicular. |
+| Prioridad 1 · En curso | Completar Gestoría Vehicular. El siguiente incremento une identidad autorizada, captura y persistencia de cliente, vehículo y trámites, conforme a la hoja GESTORIA. |
+| Prioridad 2 · En espera | Tras verificar Gestoría, implementar Asistencia Legal Automovilística con el Excel y el procedimiento operativo. |
 | Confirmado | Implementar PWA instalable, bandeja de avisos, tareas, recordatorios y push condicionado a permisos y compatibilidad. |
 | Confirmado | Incorporar gestión de expedientes, fotos a PDF, API autorizada, importación y exportaciones por cliente. |
 | Confirmado | Preparar entorno de pruebas y producción en AWS, seguridad, monitoreo, prueba de capacidad y restauración de respaldos. |

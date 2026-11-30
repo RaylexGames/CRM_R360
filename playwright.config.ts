@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const apiPort = process.env.API_PORT ?? "3001";
 const apiUrl = `http://127.0.0.1:${apiPort}`;
-const webUrl = "http://127.0.0.1:3000";
+const webPort = process.env.PLAYWRIGHT_WEB_PORT ?? "3000";
+const webUrl = `http://127.0.0.1:${webPort}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -22,7 +23,7 @@ export default defineConfig({
       env: { API_PORT: apiPort, API_HOST: "127.0.0.1", SWAGGER_ENABLED: "true" },
     },
     {
-      command: "pnpm --filter @r360/web start --port 3000",
+      command: `pnpm --filter @r360/web start --port ${webPort}`,
       url: webUrl,
       env: { API_BASE_URL: apiUrl },
     },

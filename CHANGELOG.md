@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Mes 1 · Base de Gestoría Vehicular
+
+- Original del Excel, matriz de trazabilidad de 14 hojas e incógnitas por prioridad.
+- Núcleo de expedientes por cuenta, módulo interno de Gestoría y validaciones de captura derivadas del Excel.
+- Guía nativa para Windows y propuesta de infraestructura AWS.
+
 ## Sprint 00 · Fundación tecnológica
 
 - Monorepositorio TypeScript con web Next.js, API NestJS y paquetes de base de datos, contratos e interfaz.

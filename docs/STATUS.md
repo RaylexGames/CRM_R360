@@ -18,3 +18,16 @@ Codex Cloud devolvió HTTP 403 para la descarga del motor nativo de Prisma. Se g
 ## Pendiente
 
 Definición funcional de los dos servicios prioritarios, autenticación y autorización multicliente, PWA instalable y preparación de AWS. [Backlog](BACKLOG.md)
+
+## Mes 1 · Primer incremento de Gestoría Vehicular
+
+Se conservó el Excel original de 14 hojas y se registró su trazabilidad. La aplicación tiene un servicio interno para alta y consulta de expedientes de Gestoría por cuenta. Las validaciones de teléfono, VIN y trámites derivan de `GESTORIA`; se integrarán con el formulario y el guardado del recorrido. Se añadieron una guía nativa de Windows y una propuesta separada de AWS para validación y producción.
+
+| Verificación local | Resultado |
+| --- | --- |
+| Excel | Comparación binaria idéntica con el archivo entregado y 14 hojas inventariadas. |
+| PostgreSQL 17 | Segunda migración aplicada con el motor WebAssembly oficial de Prisma. La reaplicación quedó sin cambios. |
+| Calidad y compilación | Lint, tipos y compilación de Next.js y NestJS correctos. |
+| Pruebas | 9 unitarias, 1 integración PostgreSQL y 2 Playwright. La integración comprobó alta y consulta en la misma cuenta, ausencia del registro en otra y rechazo de cuenta inexistente. |
+
+La validación de Windows en CI cubre instalación, lint, tipos, compilación y pruebas unitarias. La instalación nativa y el flujo completo con PostgreSQL quedan por comprobar en un equipo Windows. El procedimiento operativo y `R360_Tecnologias.docx` están pendientes. La [matriz](REQUIREMENTS.md) detalla el avance y las [incógnitas](OPEN-QUESTIONS.md) identifican las decisiones funcionales y de AWS que requieren respuesta.

@@ -8,6 +8,13 @@
 - **Comprobación de disponibilidad de extremo a extremo.** Next.js consulta la API desde el servidor y la API verifica PostgreSQL. El navegador consume el mismo origen de la web y la URL interna queda en el servidor.
 - **Compose para desarrollo y PostgreSQL como servicio en CI.** Ambos verifican el mismo proveedor de base de datos con datos sintéticos.
 
+## Adoptadas para el mes 1
+
+- **Gestoría primero.** Su recorrido debe estar implementado y verificado para iniciar Asistencia Legal.
+- **Windows nativo.** PowerShell y PostgreSQL 17 son el flujo local para el equipo. Compose sigue disponible de forma opcional y se evaluará el empaquetado en contenedores para AWS.
+- **Expedientes por cuenta.** El UUID interno y la clave compuesta permiten iniciar la persistencia antes de validar el folio operativo. Se centralizan las operaciones compartidas en `CaseModule`.
+- **AWS desde el inicio.** Validación y producción tendrán recursos separados y ejecutarán el mismo código. El aprovisionamiento depende de autorización.
+
 ## Propuestas por validar
 
 - Evaluar PostgreSQL Row-Level Security como capa adicional una vez definidos identidad, roles de conexión, transacciones y procesos administrativos.

@@ -9,7 +9,7 @@
 
 ## Desarrollo local
 
-Requisitos: Node.js 24 LTS, pnpm 11.25.0 y Docker con Compose v2. Si utilizas Corepack, activa pnpm con `corepack enable pnpm` en tu instalación de Node.js.
+Requisitos: Node.js 24 LTS, pnpm 11.25.0 y PostgreSQL 17. En Windows sigue la [guía de PowerShell y PostgreSQL nativo](docs/WINDOWS.md). El recorrido siguiente usa Docker Compose v2 como alternativa opcional. Si utilizas Corepack, activa pnpm con `corepack enable pnpm` en tu instalación de Node.js.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -45,15 +45,21 @@ pnpm lint
 pnpm typecheck
 pnpm build
 pnpm test
+pnpm test:integration
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Playwright inicia la API y la web compiladas. En Linux, si faltan bibliotecas del sistema, usa `pnpm exec playwright install --with-deps chromium`. Si la descarga del navegador está restringida, puedes elegir un Chromium instalado con `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e`. El puerto 3000 debe estar libre. Para cambiar el puerto de la API en estas pruebas, exporta `API_PORT` antes de ejecutar Playwright.
+Playwright inicia la API y la web compiladas. En Linux, si faltan bibliotecas del sistema, usa `pnpm exec playwright install --with-deps chromium`. Si la descarga del navegador está restringida, puedes elegir un Chromium instalado con `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e`. Los puertos predeterminados son 3000 y 3001. Puedes cambiarlos con `PLAYWRIGHT_WEB_PORT` y `API_PORT`.
 
 ### Continuidad
 
 - [Producto](docs/PRODUCT.md)
+- [Matriz de requisitos](docs/REQUIREMENTS.md)
+- [Incógnitas](docs/OPEN-QUESTIONS.md)
+- [Modelo de datos](docs/DATA-MODEL.md)
+- [Seguridad](docs/SECURITY.md)
+- [Propuesta AWS](infra/README.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Decisiones](docs/DECISIONS.md)
 - [Backlog](docs/BACKLOG.md)
