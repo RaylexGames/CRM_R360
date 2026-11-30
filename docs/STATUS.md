@@ -13,7 +13,7 @@ La fundación incluye el monorepositorio, la portada, NestJS modular, PostgreSQL
 | Vitest | 6 pruebas aprobadas, incluidas respuestas inválidas y fallo de red. |
 | Playwright | 2 pruebas aprobadas con Chromium del sistema, con perfiles de escritorio y móvil. Verificaron HTTP 200, el documento OpenAPI y el estado de conexión en la portada contra la API y PostgreSQL reales. |
 
-Codex Cloud devolvió HTTP 403 para la descarga del motor nativo de Prisma. Se generó el cliente con el generador empaquetado y se verificaron el SQL, la aplicación y el historial con el motor oficial WebAssembly de la misma revisión. Queda por verificar `prisma migrate deploy` y `prisma migrate status` por la ruta nativa configurada en CI. La descarga del Chromium de Playwright también devolvió HTTP 403. Las pruebas se ejecutaron con el Chromium instalado en el entorno.
+Codex Cloud devolvió HTTP 403 para la descarga del motor nativo de Prisma. Se generó el cliente con el generador empaquetado y se verificaron el SQL, la aplicación y el historial con el motor oficial WebAssembly de la misma revisión. GitHub Actions verificó también `prisma migrate deploy` y `prisma migrate status` con el motor nativo en la [primera ejecución del PR](https://github.com/RaylexGames/CRM_R360/actions/runs/46500122375). La descarga del Chromium de Playwright también devolvió HTTP 403. Las pruebas se ejecutaron con el Chromium instalado en el entorno.
 
 ## Pendiente
 
