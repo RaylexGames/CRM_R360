@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "pnpm build:packages && pnpm --parallel --filter @r360/api --filter @r360/web dev",
-    "build:packages": "pnpm --filter @r360/database generate && pnpm --filter './packages/**' --if-present build",
-    "build": "pnpm build:packages && pnpm --filter './apps/**' build",
+    "build:packages": "pnpm --filter @r360/database generate && pnpm --filter \"./packages/**\" --if-present build",
+    "build": "pnpm build:packages && pnpm --filter \"./apps/**\" build",
     "lint": "eslint .",
     "typecheck": "pnpm build:packages && pnpm -r --if-present typecheck && tsc --noEmit",
     "test": "pnpm --filter @r360/shared build && vitest run",
