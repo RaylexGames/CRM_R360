@@ -1,0 +1,49 @@
+# Matriz de trazabilidad
+
+## Fuentes
+
+- [DESARROLLO SISTEMA V2.xlsx](<fuentes/DESARROLLO SISTEMA V2.xlsx>), original de 14 hojas. SHA-256 `7753441ea46714ccee92a9811fea5141cfb8284513260683a49770afdafd7fe5`.
+- [Contrato y anexos A–E](contratos/Contrato_R360.md) y [cotización](cotizaciones/Cotizacion_R360.md).
+- Procedimiento de recepción, asignación y seguimiento jurídico R360 y `R360_Tecnologias.docx`, pendientes de recepción.
+
+## Gestoría Vehicular
+
+Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación describe qué debe poder verificarse en cada entrega.
+
+| ID | Fuente | Requisito y aceptación | Estado |
+| --- | --- | --- | --- |
+| GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Validación de teléfono de 10 dígitos y catálogo de 3 orígenes implementados. Guardado, identidad del cliente y folio pendientes. |
+| GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. Municipio y gestores pendientes. |
+| GV-03 | A28:B34 | Capturar serie o VIN obligatorio y placa opcional, marca, modelo, año y propietario. | Validación de serie/VIN y placa implementada. Persistencia y demás campos pendientes. |
+| GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | Pendiente. |
+| GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | Catálogo de 10 estados implementado. Transiciones e historial pendientes. |
+| GV-06 | A51:C58 | Registrar costos gubernamentales, honorarios, anticipos, saldo, método, fecha y factura. | Pendiente de reglas de cálculo, captura y permisos. |
+| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | Base de expedientes con clave por cuenta y prueba de lectura cruzada. Identidad, permisos y API pendientes. |
+
+## Índice de las demás hojas
+
+| Hoja | Área y referencias iniciales | Pendiente |
+| --- | --- | --- |
+| VIDEO 1 DETALLE EXPEDIENTE | Filas 2–29. Búsqueda, alta en cabina, detalle, coberturas, subservicios y PDF. | Estructura de programas, ejemplo de cobertura y formato PDF. |
+| PLANTILLA 2 | Filas 3–19. Captura y reutilización de datos de conductor, vehículo y ajustador; detención, liberación y audiencias. | Formatos de póliza y siniestro por cuenta. |
+| PLANTILLA 3 | Filas 4–26. Alertas, hechos, daños, delitos y participantes repetibles. | Criterios de alertas, destinatarios y significado de límites. |
+| VIDEO 2 PROVEEDOR | Filas 1–7. Registro y asignación de abogados por cobertura, horario, prioridad y tiempos de contacto. | Municipios, criterios de prioridad y excepciones. |
+| MONITOREO | Filas 6–24. Personas, domicilio, recuperación de daños, pagos y facturación. | Reglas de parcialidades y responsabilidades. |
+| SEGUIMIENTO LEGAL | Filas 1–174. Búsqueda operativa, supervisión, actuaciones, llamadas, fianzas, cauciones, recuperaciones, pagos, cierre y diligencias. | Transiciones, soportes, vistos buenos y tabuladores. |
+| DEFENSA Y REC CIVIL | Filas 8–63. Siniestro, demanda, actuaciones, tercero, vehículo y expedientes. | Portafolio posterior. |
+| MEDIACIÓN | Filas 8–38. Asignación, documentos, conciliación, identificación, registro y cierre. | Portafolio posterior. |
+| APODERADO LEGAL | Hoja vacía. | Pendiente de definición. |
+| ROBO | Hoja vacía. | Pendiente de definición. |
+| LOCALIZACIÓN DE VEHÍCULO ROBADO | Hoja vacía. | Pendiente de definición. |
+| COBRANZA JUDICIAL | Hoja vacía. | Pendiente de definición. |
+| CONDUSEF | Hoja vacía. | Pendiente de definición y de diferenciar recorridos de los meses 3 y 5. |
+
+## Requisitos transversales
+
+| ID | Fuente | Aceptación prevista |
+| --- | --- | --- |
+| TR-01 | Contrato A.1–A.2 y A.5, cotización §5 | PWA instalable, segregación, reintentos sin duplicados, aviso de edición concurrente, trazabilidad, tareas, fotos a PDF y controles de completitud. |
+| TR-02 | Contrato A.3, cotización §§3 y 5 | Verificar recepción, asignación, monitoreo y cierre de Asistencia Legal. Revisiones cada 4 horas y luego cada 8 después de 24 horas o conforme a instrucción registrada. Medir por separado arribo condicionado y activación crítica. |
+| TR-03 | Contrato A.4 y A.6–A.8, cotización §§3, 5 y 7 | Verificar ampliaciones, API versionada, intercambio, exportación y validación por cuenta. Entregar guías, diseños, inventario y capacitación. |
+| TR-04 | Contrato §9 y anexos B y E, cotización §§3 y 7 | Registrar arranque, versión, evidencia, aceptación expresa y transferencia. |
+| TR-05 | Contrato §§8, 12–13 y anexos C y D, cotización §§6 y 8 | Verificar separación de ambientes, permisos, protección de datos, operación, capacidad y restauración con parámetros aprobados. |

@@ -10,3 +10,5 @@ export function createDatabaseClient(connectionString: string) {
     }),
   });
 }
+
+export { CaseService } from "./generated/client.js";

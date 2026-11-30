@@ -1,0 +1,9 @@
+# Modelo de datos
+
+| Entidad | Persistencia | Relación |
+| --- | --- | --- |
+| Cuenta | `tenants` con identificador UUID y slug único. | Una cuenta tiene muchos expedientes. |
+| Expediente | `cases` con clave primaria `(tenant_id, id)`, tipo de servicio y fecha de alta técnica. | La cuenta es obligatoria y PostgreSQL restringe su borrado si hay expedientes. |
+| Tipo de servicio | Enum `CaseService` con `VEHICLE_MANAGEMENT`. | Identifica las reglas aplicables al expediente. |
+
+El UUID del expediente es una clave interna. El folio operativo de Gestoría se incorporará cuando se valide la regla del consecutivo. Los bloques del Excel para cliente, vehículo, trámites, documentos y movimientos económicos serán especificaciones para las próximas migraciones. Las relaciones de negocio de una cuenta deberán usar el identificador de cuenta y la clave del registro cuando corresponda.

@@ -1,0 +1,77 @@
+import { z } from "zod";
+
+// GESTORIA!A75:A86
+export const vehicleProcedureTypes = [
+  "Alta de vehículo  nuevo",
+  "Alta de vehiculo usado",
+  "Baja de placas General o cambio de entidad",
+  "Baja de placas por robo",
+  "Baja de placas por pérdida total",
+  "Cambio de propietario",
+  "Pago de tenencia",
+  "Reposición de Tarjeta de circulación",
+  "Renovación de Tarjeta de circulación",
+  "Acta de extravío",
+  "Renovación de placas",
+  "Acompañamiento a dependencia de gobierno",
+] as const;
+
+// GESTORIA!E75:E84
+export const vehicleProcedureStates = [
+  "Recibido",
+  "Documentación completa",
+  "Documentación Incompleta",
+  "En proceso",
+  "Pagado",
+  "En revisión",
+  "Listo",
+  "Entregado",
+  "Cancelado",
+  "Facturado",
+] as const;
+
+// GESTORIA!C75:C106
+export const vehicleManagementEntities = [
+  "Aguascalientes",
+  "Baja California",
+  "Baja California Sur",
+  "Campeche",
+  "CDMX",
+  "Chiapas",
+  "Chihuahua",
+  "Coahuila",
+  "Colima",
+  "Durango",
+  "Estado de México",
+  "Guanajuato",
+  "Guerrero",
+  "Hidalgo",
+  "Jalisco",
+  "Michoacán",
+  "Morelos",
+  "Nayarit",
+  "Nuevo León",
+  "Oaxaca",
+  "Puebla",
+  "Querétaro",
+  "Quintana Roo",
+  "San Luis Potosí",
+  "Sinaloa",
+  "Sonora",
+  "Tabasco",
+  "Tamaulipas",
+  "Tlaxcala",
+  "Veracruz",
+  "Yucatán",
+  "Zacatecas",
+] as const;
+
+export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", "usuario"] as const;
+
+// GESTORIA!A12:D12, A20:C21 y A28:B29.
+export const vehicleManagementPhoneSchema = z.string().trim().regex(/^[0-9]{10}$/);
+export const vehicleManagementProceduresSchema = z.array(z.enum(vehicleProcedureTypes)).min(1).max(6);
+export const vehicleManagementVehicleSchema = z.object({
+  vin: z.string().trim().min(1),
+  plate: z.string().trim().optional(),
+});

@@ -4,5 +4,5 @@
     "module": "NodeNext",
     "noEmit": true
   },
-  "include": ["playwright.config.ts", "vitest.config.mts", "tests/**/*.ts", "packages/database/prisma.config.ts"]
+  "include": ["playwright.config.ts", "vitest.config.mts", "tests/**/*.ts", "packages/database/prisma.config.ts", "packages/shared/src/**/*.test.ts"]
 }
