@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@source "../../../packages/ui";
+
+:root {
+  color-scheme: light;
+}

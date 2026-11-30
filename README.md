@@ -6,3 +6,56 @@
 - [Contrato en Word](docs/contratos/Contrato_R360.docx)
 - [Cotización en PDF](docs/cotizaciones/Cotizacion_R360.pdf)
 - [Índice de documentos](docs/README.md)
+
+## Desarrollo local
+
+Requisitos: Node.js 24 LTS, pnpm 11.25.0 y Docker con Compose v2. Si utilizas Corepack, activa pnpm con `corepack enable pnpm` en tu instalación de Node.js.
+
+```bash
+pnpm install --frozen-lockfile
+cp .env.example .env
+cp apps/web/.env.example apps/web/.env.local
+```
+
+En `.env`, define una contraseña local en `POSTGRES_PASSWORD` y completa `DATABASE_URL` con el formato `postgresql://r360:<contraseña>@127.0.0.1:5432/r360`. Codifica los caracteres especiales de la contraseña en la URL. Si cambias el puerto de PostgreSQL, actualiza ambos valores. Si cambias `API_PORT`, ajusta también `API_BASE_URL` en `apps/web/.env.local`.
+
+```bash
+docker compose up -d --wait postgres
+pnpm db:migrate
+pnpm db:status
+pnpm dev
+```
+
+Con PostgreSQL 17 instalado de forma nativa, crea un usuario y una base de datos de desarrollo con permisos para aplicar migraciones, apunta `DATABASE_URL` a esa instancia y omite Compose.
+
+- [Aplicación](http://127.0.0.1:3000)
+- [Health check](http://127.0.0.1:3001/api/v1/health)
+- [Swagger UI](http://127.0.0.1:3001/docs) y [OpenAPI JSON](http://127.0.0.1:3001/docs-json), disponibles con `SWAGGER_ENABLED=true`.
+
+La ruta de salud responde con HTTP 200 cuando la API puede consultar la tabla inicial de PostgreSQL. Devuelve HTTP 503 si la base de datos o el esquema no están disponibles. La portada vuelve a comprobar la conexión en cada carga. Las variables del proceso tienen prioridad sobre los archivos locales.
+
+Para detener PostgreSQL, ejecuta `docker compose stop postgres`. El volumen conserva los datos y los parámetros de la inicialización original.
+
+### Verificación
+
+Detén los servidores de desarrollo antes de ejecutar Playwright y conserva PostgreSQL en ejecución con la migración aplicada.
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Playwright inicia la API y la web compiladas. En Linux, si faltan bibliotecas del sistema, usa `pnpm exec playwright install --with-deps chromium`. Si la descarga del navegador está restringida, puedes elegir un Chromium instalado con `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/chromium pnpm test:e2e`. El puerto 3000 debe estar libre. Para cambiar el puerto de la API en estas pruebas, exporta `API_PORT` antes de ejecutar Playwright.
+
+### Continuidad
+
+- [Producto](docs/PRODUCT.md)
+- [Arquitectura](docs/ARCHITECTURE.md)
+- [Decisiones](docs/DECISIONS.md)
+- [Backlog](docs/BACKLOG.md)
+- [Estado y evidencia](docs/STATUS.md)
+- [Changelog](CHANGELOG.md)

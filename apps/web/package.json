@@ -1,0 +1,24 @@
+{
+  "name": "@r360/web",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@r360/shared": "workspace:*",
+    "@r360/ui": "workspace:*",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "scripts": {
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "dev": "next dev -H 127.0.0.1",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "tailwindcss": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}
