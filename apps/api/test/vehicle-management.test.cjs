@@ -181,7 +181,11 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const capture = {
     clientName: "Persona ficticia",
     reporterPhone: "0000000001",
-    vehicle: { vin: "VIN-FICTICIO" },
+    reporterName: "Reportante ficticio",
+    reporterEmail: "reportante@example.test",
+    paymentSource: "fondo",
+    notes: "Solicitud de prueba",
+    vehicle: { vin: "VIN-FICTICIO", brand: "Marca de prueba", model: "Modelo A", year: "2020", ownerName: "Propietario ficticio" },
     entity: "CDMX",
     procedures: ["Cambio de propietario"],
   };
@@ -234,6 +238,10 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const initial = await created.json();
   assert.equal(initial.caseId, caseId);
   assert.equal(initial.revision, 0);
+  assert.equal(initial.reporterEmail, capture.reporterEmail);
+  assert.equal(initial.paymentSource, capture.paymentSource);
+  assert.equal(initial.vehicleYear, capture.vehicle.year);
+  assert.equal(initial.ownerName, capture.vehicle.ownerName);
   assert.equal(Object.hasOwn(initial, "creationFingerprint"), false);
   assert.equal(await getStatus(route.replace(tenantId, otherId) + "/" + caseId, { bearer: token }), 403);
   assert.equal(await getStatus(route + "/" + randomUUID(), { bearer: reviewToken }), 404);
@@ -243,7 +251,10 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: reviewToken, body: correction }), 403);
   const updated = await request(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction });
   assert.equal(updated.status, 200);
-  assert.equal((await updated.json()).revision, 1);
+  const revised = await updated.json();
+  assert.equal(revised.revision, 1);
+  assert.equal(revised.notes, capture.notes);
+  assert.equal(revised.vehicleBrand, capture.vehicle.brand);
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction }), 409);
   const replayed = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
   assert.equal(replayed.status, 201);

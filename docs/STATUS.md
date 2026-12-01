@@ -65,3 +65,7 @@ Se conectó la interfaz de Gestoría a la API protegida. Con autenticación habi
 Se añadió un manifiesto con modo independiente, iconos de escritorio y Android e icono de acceso directo para Apple. La imagen Docker de la web incluye los archivos públicos. Playwright comprueba que la página enlaza el manifiesto y que sus iconos responden en configuraciones de escritorio y móvil. La instalación en dispositivos físicos y en el dominio final se verificará con HTTPS en el ambiente autorizado.
 
 El alcance funcional disponible para prueba sigue siendo la captura inicial de Gestoría, con autenticación probada contra un proveedor local. Para una entrega funcional de los dos módulos faltan las reglas y recorridos pendientes trazados en la matriz, el inicio de sesión contra Cognito en la vista privada, la implementación y verificación de Asistencia Legal y la publicación autorizada en AWS.
+
+### Datos de Gestoría del Excel
+
+La captura incorpora reportante, correo, tipo de pago de derechos, observaciones, marca, modelo, año y propietario según la hoja GESTORIA (filas 11–16 y 28–34). Estos campos son opcionales en la captura inicial. Las dos filas que repiten «Nombre del propietario» se representan con un campo, pendiente de confirmar si expresan conceptos distintos. Se conserva la compatibilidad de reintentos para expedientes creados antes del cambio.
