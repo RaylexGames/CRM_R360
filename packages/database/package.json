@@ -20,5 +20,8 @@
   "devDependencies": {
     "prisma": "~7.10.1",
     "@types/pg": "^8.0.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

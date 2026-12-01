@@ -22,5 +22,8 @@
   },
   "devDependencies": {
     "tsc-watch": "^7.2.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }
