@@ -12,6 +12,7 @@ model Tenant {
   id        String   @id @default(uuid()) @db.Uuid
   slug      String   @unique
   cases     Case[]
+  memberships TenantMembership[]
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("tenants")
@@ -46,4 +47,21 @@ model VehicleManagementCapture {
 
   @@id([tenantId, caseId])
   @@map("vehicle_management_captures")
+}
+
+enum TenantPermission {
+  VEHICLE_CAPTURE_CREATE
+  VEHICLE_CAPTURE_READ
+}
+
+model TenantMembership {
+  tenantId    String             @map("tenant_id") @db.Uuid
+  issuer      String
+  subject     String
+  active      Boolean            @default(true)
+  permissions TenantPermission[] @default([])
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, issuer, subject])
+  @@map("tenant_memberships")
 }
