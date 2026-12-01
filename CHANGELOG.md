@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Mes 1 · Historial de asignación
+
+- El gestor a cargo puede consultar las tomas y devoluciones del expediente.
+
 ## Mes 1 · Toma y devolución de expedientes
 
 - Bandeja común de nuevas capturas por cuenta. Toma exclusiva y devolución con motivo e historial.
