@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { CaseService as CaseServiceKind, Prisma } from "@r360/database";
-import { vehicleManagementCaptureSchema, type VehicleManagementCapturePage } from "@r360/shared";
+import { vehicleManagementCaptureSchema, type VehicleManagementCapturePage, type VehicleManagementAssignmentHistory } from "@r360/shared";
 import { z } from "zod";
 import { DatabaseService } from "../database.module.js";
 import { CaseService } from "../cases/case.service.js";
@@ -153,6 +153,24 @@ export class VehicleManagementService {
         data: { ...target, actorIssuer: actor.issuer, actorSubject: actor.subject, action: "RELEASED", reason },
       });
     });
+  }
+
+  async assignmentHistory(tenantId: string, caseId: string, actor: Actor): Promise<VehicleManagementAssignmentHistory | null> {
+    const events = await this.database.client.vehicleCaptureAssignmentEvent.findMany({
+      where: { tenantId, caseId, capture: owner(actor) },
+      select: { action: true, createdAt: true, reason: true, actorIssuer: true, actorSubject: true },
+      orderBy: { id: "desc" },
+      take: 20,
+    });
+    // Toda toma válida guarda un evento en la misma transacción que asigna al responsable.
+    if (events.length === 0) return null;
+
+    return events.map((event) => ({
+      action: event.action,
+      date: event.createdAt.toISOString(),
+      ownAction: event.actorIssuer === actor.issuer && event.actorSubject === actor.subject,
+      reason: event.reason,
+    }));
   }
 
   async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string): Promise<VehicleManagementCapturePage> {

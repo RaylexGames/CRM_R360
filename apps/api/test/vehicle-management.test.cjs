@@ -364,6 +364,10 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(replayed.status, 201);
   assert.deepEqual(await replayed.json(), initial);
 
+  const historyRoute = route + "/" + caseId + "/historial";
+  assert.equal(await getStatus(historyRoute), 401);
+  assert.equal(await getStatus(historyRoute.replace(tenantId, otherId), { bearer: token }), 403);
+  assert.equal(await getStatus(historyRoute, { bearer: secondToken }), 404);
   const release = (bearer, revision, reason) => getStatus(route + "/" + caseId + "/devolver", {
     method: "POST", bearer, body: { revision, reason },
   });
@@ -372,6 +376,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await release(token, revised.revision, " "), 400);
   assert.equal(await release(token, revised.revision, "Cambio de turno"), 204);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
+  assert.equal(await getStatus(historyRoute, { bearer: token }), 404);
   const staleClaim = await claim(caseId, token);
   assert.equal(staleClaim.status, 409);
   await staleClaim.body?.cancel();
@@ -380,6 +385,19 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal((await transferred.json()).revision, 4);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: secondToken }), 200);
+  assert.equal(await getStatus(historyRoute, { bearer: token }), 404);
+  const history = await request(historyRoute, { bearer: secondToken });
+  assert.equal(history.status, 200);
+  assert.equal(history.headers.get("cache-control"), "no-store");
+  const entries = await history.json();
+  const { z } = require("zod");
+  const eventDate = z.iso.datetime();
+  assert.ok(entries.every((entry) => eventDate.safeParse(entry.date).success));
+  assert.deepEqual(entries, [
+    { action: "CLAIMED", ownAction: true, reason: null },
+    { action: "RELEASED", ownAction: false, reason: "Cambio de turno" },
+    { action: "CLAIMED", ownAction: false, reason: null },
+  ].map((entry, index) => ({ ...entry, date: entries[index]?.date })));
   const log = await database.vehicleCaptureAssignmentEvent.findMany({
     where: { tenantId, caseId }, orderBy: { id: "asc" },
     select: { action: true, actorSubject: true, reason: true },
