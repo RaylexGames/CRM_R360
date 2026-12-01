@@ -101,3 +101,7 @@ El documento público de descubrimiento del grupo Cognito de validación respond
 ### Preparación de servidor en México Central
 
 Se preparó la configuración de servidor Linux para evaluar EC2 con RDS PostgreSQL privado en México Central. Docker Compose validó la configuración con valores sintéticos. Caddy validó el proxy HTTPS y solo el proxy publica puertos. Durante la sesión no se aprovisionaron recursos, no se modificó DNS y no se verificó una publicación en AWS. Quedan pendientes el cálculo completo, la aprobación del cliente y la prueba con el dominio y Cognito reales. [Guía de servidor](../infra/servidor/README.md)
+
+### Preparación de infraestructura en México Central
+
+El responsable del proyecto comunicó la aprobación del cliente para la región y el presupuesto mensual de MXN 2,000. La plantilla de CloudFormation para EC2 y PostgreSQL en RDS privado se verificó localmente con cfn-lint para `mx-central-1`. Falta ejecutarla en la cuenta de AWS, donde se comprobarán disponibilidad, permisos y creación efectiva. El entorno de trabajo carece de una identidad de despliegue AWS y la conexión a STS está bloqueada. [Preparación de la pila](../infra/aws/README.md)
