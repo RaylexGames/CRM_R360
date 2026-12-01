@@ -1,0 +1,98 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import type { VehicleManagementCapture } from "@r360/shared";
+import { z } from "zod";
+import { CaptureForm, type StoredCapture } from "./capture-form";
+
+const resource = "/api/gestoria/capturas";
+const statusMessages: Record<number, string> = {
+  400: "Revisa los datos de la captura.",
+  401: "Tu sesión venció. Vuelve a iniciar sesión.",
+  403: "Tu cuenta no tiene permiso para esta operación.",
+  404: "No se encontró la captura.",
+  409: "La captura cambió o la clave ya se usó con otros datos. Consulta el expediente antes de seguir.",
+};
+
+async function captureRequest(path: string, init?: RequestInit): Promise<StoredCapture> {
+  const response = await fetch(path, { ...init, cache: "no-store" });
+  if (!response.ok) throw new Error(statusMessages[response.status] ?? "El servicio no está disponible. Intenta de nuevo.");
+  return response.json();
+}
+
+export function CaptureWorkspace() {
+  const [record, setRecord] = useState<StoredCapture>();
+  const [created, setCreated] = useState<string>();
+  const [message, setMessage] = useState<string>();
+  const [isLoading, setLoading] = useState(false);
+  const [isSaving, setSaving] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+
+  async function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving || isLoading) return;
+    const id = z.uuid().safeParse(new FormData(event.currentTarget).get("caseId"));
+    if (!id.success) {
+      setMessage("Escribe un identificador de expediente válido.");
+      return;
+    }
+    setLoading(true);
+    setMessage(undefined);
+    try {
+      setRecord(await captureRequest(`${resource}/${id.data}`));
+      setCreated(undefined);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "No se pudo consultar.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function save(capture: VehicleManagementCapture, requestId: string) {
+    setSaving(true);
+    try {
+      const result = await captureRequest(record ? `${resource}/${record.caseId}` : resource, {
+        method: record ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json", ...(record ? {} : { "Idempotency-Key": requestId }) },
+        body: JSON.stringify(record ? { revision: record.revision, capture } : capture),
+      });
+      if (record) {
+        setRecord(result);
+        setMessage("Corrección guardada.");
+        return "Corrección guardada.";
+      }
+      setCreated(result.caseId);
+      return "Captura guardada.";
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <form method="dialog" onSubmit={lookup} className="mt-6 flex flex-wrap items-end gap-2">
+        <label className="min-w-56 flex-1">Identificador de expediente
+          <input name="caseId" className="mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2" required />
+        </label>
+        <button type="submit" disabled={isLoading || isSaving} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900">Consultar</button>
+      </form>
+      <p role="status" className="mt-2 text-sm text-slate-700">{message}</p>
+      {record && <p className="mt-4 break-all text-sm">Editando expediente {record.caseId} · Revisión {record.revision}</p>}
+      {created ? (
+        <p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-teal-900">
+          Captura guardada. Identificador del expediente: <strong className="break-all">{created}</strong>
+        </p>
+      ) : (
+        <CaptureForm key={record ? `${record.caseId}:${record.revision}` : formKey} initial={record} disabled={isLoading} onSave={save} />
+      )}
+      {(record || created) && (
+        <button type="button" disabled={isLoading || isSaving} className="mt-4 font-semibold text-teal-900 underline" onClick={() => {
+          setRecord(undefined);
+          setCreated(undefined);
+          setMessage(undefined);
+          setFormKey((key) => key + 1);
+        }}>Nueva captura</button>
+      )}
+    </>
+  );
+}

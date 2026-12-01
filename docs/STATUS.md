@@ -55,3 +55,7 @@ El usuario confirmó el alcance de los módulos y que el Gestor de Gestoría pue
 ### API de captura autenticada
 
 Las operaciones de creación, consulta y corrección están expuestas mediante REST protegido. La configuración OIDC está desactivada por defecto. La integración local utiliza tokens de acceso firmados y prueba las solicitudes HTTP contra PostgreSQL. El inicio de sesión y la conexión de la web con estas rutas quedan pendientes de configurar el proveedor de identidad.
+
+### Inicio de sesión y guardado desde la web
+
+Se conectó la interfaz de Gestoría a la API protegida. Con autenticación habilitada, la interfaz permite iniciar sesión, guardar, consultar por identificador, corregir y cerrar sesión. Una prueba local en Chromium con un emisor OIDC de prueba por HTTPS verificó PKCE, cookie HttpOnly, rechazo de escrituras de otro origen y persistencia de la corrección en PostgreSQL. La revisión sin guardado sigue disponible por configuración. Para habilitar el recorrido en la vista privada quedan por configurar el proveedor real y la membresía de Rob (Gestor).

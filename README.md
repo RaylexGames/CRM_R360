@@ -73,3 +73,9 @@ Define `R360_CAPTURE_REVIEW=true` en `apps/web/.env.local` y reinicia la web. En
 ### API protegida de Gestoría
 
 Las rutas usan la base `/api/v1/cuentas/{tenantId}/gestoria/capturas` y requieren un token de acceso. `POST` recibe la captura y un UUID en `Idempotency-Key`. Conserva esa clave para reintentar el alta. `GET /{caseId}` consulta la captura y `PATCH /{caseId}` recibe `{ revision, capture }` para corregirla. Si la revisión quedó desactualizada, la API devuelve 409. Los ejemplos de variables están en `.env.example`. [Configuración y alcance de seguridad](docs/SECURITY.md)
+
+### Activar el inicio de sesión de validación
+
+Configura las variables OIDC en la API y activa `R360_WEB_AUTH=true` con las variables indicadas en `apps/web/.env.example`. Registra como callback del cliente OIDC la ruta `/auth/callback` bajo el origen configurado. Usa un cliente confidencial, código de autorización, PKCE y un token de acceso para la audiencia de la API. Genera `R360_WEB_SESSION_KEY` con 32 bytes aleatorios y mantén la clave y el secreto OIDC fuera del repositorio.
+
+La identidad de prueba necesita en PostgreSQL una membresía activa para la cuenta de validación, vinculada al emisor y sujeto del proveedor. Con permisos de Gestor puede crear, consultar por identificador y corregir una captura. [Seguridad de la sesión](docs/SECURITY.md)
