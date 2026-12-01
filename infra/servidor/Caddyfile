@@ -1,0 +1,3 @@
+{$R360_HOSTNAME} {
+	reverse_proxy web:3000
+}
