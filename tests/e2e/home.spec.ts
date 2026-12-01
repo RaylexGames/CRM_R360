@@ -29,3 +29,23 @@ test("valida una captura sintética de Gestoría sin guardar datos", async ({ pa
   await page.getByRole("button", { name: "Validar captura" }).click();
   await expect(page.getByRole("status")).toHaveText("Captura válida. Los datos no se guardaron.");
 });
+
+test("publica el manifiesto de instalación y sus iconos", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/apple-touch-icon.png");
+
+  const response = await request.get("/manifest.webmanifest");
+  expect(response.ok()).toBe(true);
+  const manifest = await response.json();
+  expect(manifest).toMatchObject({ name: "CRM Legal R360", start_url: "/", scope: "/", display: "standalone" });
+  expect(manifest.icons).toEqual(expect.arrayContaining([
+    expect.objectContaining({ sizes: "192x192" }),
+    expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
+  ]));
+  for (const icon of [...manifest.icons, { src: "/icons/apple-touch-icon.png" }]) {
+    const asset = await request.get(icon.src);
+    expect(asset.ok()).toBe(true);
+    expect(asset.headers()["content-type"]).toContain("image/png");
+  }
+});
