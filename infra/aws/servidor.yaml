@@ -187,7 +187,7 @@ Resources:
       StorageEncrypted: true
       PubliclyAccessible: false
       MultiAZ: false
-      BackupRetentionPeriod: 7
+      BackupRetentionPeriod: !If [IsProduction, 7, 0]
       DeletionProtection: !If [IsProduction, true, false]
       MasterUsername: r360_admin
       ManageMasterUserPassword: true

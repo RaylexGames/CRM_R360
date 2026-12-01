@@ -105,3 +105,5 @@ Se preparó la configuración de servidor Linux para evaluar EC2 con RDS Postgre
 ### Preparación de infraestructura en México Central
 
 El responsable del proyecto comunicó la aprobación del cliente para la región y el presupuesto mensual de MXN 2,000. La plantilla de CloudFormation para EC2 y PostgreSQL en RDS privado se verificó localmente con cfn-lint para `mx-central-1`. Falta ejecutarla en la cuenta de AWS, donde se comprobarán disponibilidad, permisos y creación efectiva. El entorno de trabajo carece de una identidad de despliegue AWS y la conexión a STS está bloqueada. [Preparación de la pila](../infra/aws/README.md)
+
+AWS revirtió el primer intento de creación de `r360-validacion` porque RDS rechazó siete días de retención en el plan gratuito. La plantilla corregida usa cero días de respaldo automático en validación con datos sintéticos y conserva siete días para producción. Falta confirmar el nuevo aprovisionamiento en AWS.

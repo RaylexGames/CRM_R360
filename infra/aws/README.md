@@ -8,8 +8,12 @@ La plantilla [servidor.yaml](servidor.yaml) crea una pila independiente por ambi
 2. Pon el nombre **r360-validacion** y mantén `Environment=validacion`. La plantilla usa una EC2 `t3.small`, un disco gp3 de 30 GiB y un RDS PostgreSQL `db.t4g.micro` Single-AZ con 20 GiB gp3. PostgreSQL usa la versión 17.11 por defecto.
 3. Conserva el rol de ejecución de CloudFormation que corresponda a la cuenta. En la revisión final, reconoce la creación del rol de Systems Manager adjunto a la EC2 y envía la pila.
 4. Cuando el estado sea **CREATE_COMPLETE**, usa la pestaña **Salidas** para localizar `ServerId`, `PublicIp`, `DatabaseIdentifier` y `DatabaseEndpoint`. Conecta a la EC2 mediante **Systems Manager → Session Manager** con un usuario autorizado de AWS.
-5. Instala el runtime y ejecuta el [procedimiento de despliegue](../servidor/README.md) con las imágenes del candidato revisado. Configura la base con usuarios separados para operación y migración. AWS Secrets Manager guarda las credenciales de administración de la base. Obtén sus valores únicamente en AWS.
+5. Instala Docker y Compose con el [script para Amazon Linux 2023](preparar-servidor.sh). Ejecútalo con `sudo bash preparar-servidor.sh` desde la sesión de Systems Manager. Después ejecuta el [procedimiento de despliegue](../servidor/README.md) con las imágenes del candidato revisado. Configura la base con usuarios separados para operación y migración. AWS Secrets Manager guarda las credenciales de administración de la base. Obtén sus valores únicamente en AWS.
 6. Configura el registro A de `validacion.r360legal.mx`, el callback de Cognito y verifica el recorrido completo con datos sintéticos. La promoción a producción usa la [guía de lanzamiento](../PRODUCCION.md).
+
+## Reintento tras la reversión de la pila
+
+Si la primera creación termina en `ROLLBACK_COMPLETE`, usa una pila nueva con el nombre `r360-validacion-02` y carga la plantilla actualizada. RDS rechazó los siete días de retención en el plan gratuito. La plantilla usa cero días de respaldos automáticos para la validación con datos sintéticos y siete para producción. Comprueba los eventos y recursos de la primera pila para verificar la reversión. El nuevo aprovisionamiento queda sujeto a los límites efectivos de la cuenta. [Estados de CloudFormation](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html) · [Retención de RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html)
 
 ## Control de costos
 
