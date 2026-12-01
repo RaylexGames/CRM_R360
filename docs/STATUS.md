@@ -97,3 +97,7 @@ La migración se aplicó en PostgreSQL local y una segunda ejecución confirmó 
 Se preparó un candidato consolidado sobre la bandeja de Gestoría. El contenedor de migración ejecuta Prisma como una tarea separada antes de arrancar la API. La [guía de producción](../infra/PRODUCCION.md) documenta promoción, verificación y recuperación.
 
 El documento público de descubrimiento del grupo Cognito de validación respondió y anuncia el flujo de código. Falta comprobar el inicio de sesión contra el dominio definitivo. Codex no dispone de identidad AWS y el entorno denegó la conexión con STS. No hay despliegue de este candidato en AWS verificado. El alcance funcional sigue siendo la captura inicial de Gestoría, no la operación completa de ambos módulos.
+
+### Historial de responsabilidad en Gestoría
+
+La ficha del responsable actual muestra los últimos veinte movimientos de toma y devolución. Cada movimiento muestra fecha y hora, si lo realizó el gestor de la sesión y el motivo de devolución. Se verificó el acceso por cuenta y responsable en PostgreSQL y el recorrido en Chromium con OIDC local. Quedan pendientes el directorio de gestores y los movimientos de las etapas posteriores.

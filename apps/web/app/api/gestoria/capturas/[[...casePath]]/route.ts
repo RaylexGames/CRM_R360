@@ -39,9 +39,11 @@ async function proxy(request: Request, { params }: Context) {
   const id = z.uuid().safeParse(parts[0]);
   const isCollection = parts.length === 0;
   const isDetail = parts.length === 1 && id.success;
-  const action = parts.length === 2 && id.success && (parts[1] === "tomar" || parts[1] === "devolver")
-    ? parts[1] : undefined;
-  const validPath = method === "POST" ? isCollection || Boolean(action) : isCollection ? method === "GET" : isDetail;
+  const detailAction = parts.length === 2 && id.success ? parts[1] : undefined;
+  const action = method === "GET" && detailAction === "historial" ||
+    method === "POST" && (detailAction === "tomar" || detailAction === "devolver")
+    ? detailAction : undefined;
+  const validPath = Boolean(action) || (method === "POST" ? isCollection : isCollection ? method === "GET" : isDetail);
   if (!validPath) {
     return new Response(null, { status: 404, headers: cacheHeaders });
   }

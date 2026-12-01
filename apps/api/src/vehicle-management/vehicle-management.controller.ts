@@ -84,6 +84,20 @@ export class VehicleManagementController {
     return capture;
   }
 
+  @Get(":caseId/historial")
+  @Header("Cache-Control", "no-store")
+  async history(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Param("caseId") caseId: string,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
+    const history = await this.access.assignmentHistory(request.identity, accountId, id);
+    if (!history) throw new NotFoundException("No se encontró la captura en esta cuenta.");
+    return history;
+  }
+
   @Post(":caseId/tomar")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")

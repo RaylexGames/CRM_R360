@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { VehicleManagementCapture } from "@r360/shared";
 import { z } from "zod";
 import { CaptureForm, type StoredCapture } from "./capture-form";
+import { AssignmentHistory } from "./assignment-history";
 import { CaptureList } from "./capture-list";
 
 const resource = "/api/gestoria/capturas";
@@ -136,6 +137,7 @@ export function CaptureWorkspace() {
           </button>
         </form>
       )}
+      {record && <AssignmentHistory key={record.caseId} resource={resource} caseId={record.caseId} />}
       {(record || created) && (
         <button type="button" disabled={isLoading || isSaving} className="mt-4 font-semibold text-teal-900 underline" onClick={() => {
           setRecord(undefined);

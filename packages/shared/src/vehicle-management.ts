@@ -111,3 +111,12 @@ export const vehicleManagementCapturePageSchema = z.object({
 });
 
 export type VehicleManagementCapturePage = z.infer<typeof vehicleManagementCapturePageSchema>;
+
+export const vehicleManagementAssignmentHistorySchema = z.array(z.object({
+  action: z.enum(["CLAIMED", "RELEASED"]),
+  date: z.iso.datetime(),
+  ownAction: z.boolean(),
+  reason: z.string().nullable(),
+}));
+
+export type VehicleManagementAssignmentHistory = z.infer<typeof vehicleManagementAssignmentHistorySchema>;
