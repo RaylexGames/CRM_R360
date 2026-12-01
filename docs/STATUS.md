@@ -43,3 +43,7 @@ Pasaron lint, tipos, compilación, 9 pruebas unitarias, 1 prueba de integración
 ### Reintentos de la captura de Gestoría
 
 El guardado interno acepta una clave por intento y cuenta. Repetir la misma solicitud recupera el expediente original, incluso ante dos altas concurrentes. Una clave usada con datos distintos devuelve conflicto. El formulario requerirá autenticación, membresía y permiso para invocar el guardado.
+
+### Permisos de la captura
+
+Se agregaron membresías por cuenta y permisos independientes para crear y consultar. La hoja GESTORIA enumera Administrador, Supervisor, Gestor y Cliente - Usuario en A68:A71. La asignación de acciones a esos perfiles y el inicio de sesión siguen pendientes.
