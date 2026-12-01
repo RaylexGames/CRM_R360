@@ -4,7 +4,10 @@
 
 - [DESARROLLO SISTEMA V2.xlsx](<fuentes/DESARROLLO SISTEMA V2.xlsx>), original de 14 hojas. SHA-256 `7753441ea46714ccee92a9811fea5141cfb8284513260683a49770afdafd7fe5`.
 - [Contrato y anexos A–E](contratos/Contrato_R360.md) y [cotización](cotizaciones/Cotizacion_R360.md).
-- Procedimiento de recepción, asignación y seguimiento jurídico R360 y `R360_Tecnologias.docx`, pendientes de recepción.
+- Copia recibida `DESARROLLO SISTEMA V2 (1).xlsx`, SHA-256 `fe82d64c14b5a1d04424d757eedbd50365ae07521f48278e3ef03ae07b61330c`. Mantiene las mismas 14 hojas. La comparación de celdas con contenido detectó cambios en seis hojas. En `GESTORIA` solo cambia `C25`, que añade «REASIGNACIÓN». La versión definitiva para las otras hojas queda por confirmar.
+- Procedimiento recibido `PROCEDIMIENTO RECEPCIÓN, ASIGNACIÓN Y SEGUIMIENTO JURÍDICO R360 (1).doc`, SHA-256 `dc0845af5bf742e102fd0fc43532e11aba7b6bf59ca9307979902286c28b31de`.
+- `R360_WORKFLOW_ENGINE.md` v1.0, notas de trabajo recibidas el 1 de diciembre de 2026, SHA-256 `02add3a849d41549dbe18195fc5b4a68c79a0ed0a8d5e69822cac5093ac0ae3a`. Se contrastan sus reglas con las fuentes del cliente. Las propuestas de implementación quedan sujetas a validación.
+- `R360_Tecnologias.docx`, pendiente de recepción.
 
 ## Gestoría Vehicular
 
@@ -13,12 +16,21 @@ Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación descr
 | ID | Fuente | Requisito y aceptación | Estado |
 | --- | --- | --- | --- |
 | GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Captura y persistencia de nombre y correo del reportante, teléfono de 10 dígitos, origen de pago y observaciones. Pendientes el catálogo de clientes corporativos y el folio operativo. |
-| GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. Municipio y gestores pendientes. |
+| GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. Municipio, catálogo de gestores y reasignación de gestor (C25 de la copia recibida) pendientes. |
 | GV-03 | A28:B34 | Capturar serie o VIN obligatorio y placa opcional, marca, modelo, año y propietario. | Captura y persistencia de VIN, placa, marca, modelo, año y propietario. Las dos filas de propietario se representan con un campo mientras se confirma si son equivalentes. |
 | GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | Pendiente. |
 | GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | Catálogo de 10 estados implementado. Transiciones e historial pendientes. |
 | GV-06 | A51:C58 | Registrar costos gubernamentales, honorarios, anticipos, saldo, método, fecha y factura. | Pendiente de reglas de cálculo, captura y permisos. |
-| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | Membresías y permisos internos de alta y consulta por cuenta probados. Falta validar el alcance por perfil y expediente, y conectar identidad y API. [Matriz](ACCESS-MATRIX.md) |
+| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | El API aplica permisos de alta, consulta y corrección. La bandeja utiliza el permiso de consulta de la cuenta. Falta definir la visibilidad por expediente y los límites de cada perfil. [Matriz](ACCESS-MATRIX.md) |
+
+## Asistencia Legal Automovilística
+
+| Fuente operativa | Requisito confirmado | Pendiente de validación |
+| --- | --- | --- |
+| Procedimiento, alcance y recepción | Cabina identifica la cuenta, abre el expediente y registra los datos del evento. | Campos exigibles por cuenta y manejo de alertas. |
+| Procedimiento, búsqueda, asignación y monitoreo de contacto | Buscar abogado por cobertura y disponibilidad, registrar aceptación, salida, llegada y contacto. La asignación de abogado conserva el seguimiento en Cabina hasta el turnado. | Hito inicial del objetivo condicionado de arribo de 60 minutos y excepciones. |
+| Procedimiento, monitoreo de la persona detenida | Cabina registra el seguimiento con el abogado cada 4 horas. Pasadas 24 horas, cada 8 horas o según instrucción del abogado y coordinador, hasta la liberación. | Anclaje de plazos, tratamiento de datos incompletos y escalaciones. |
+| Procedimiento, asignación para cita | Enlazar abogado y usuario, entregar el asunto a Coordinación y cambiar el expediente de Cabina a Trámite. | Reglas de turnado presencial, evidencias de cierre y rol de visto bueno. |
 
 ## Índice de las demás hojas
 

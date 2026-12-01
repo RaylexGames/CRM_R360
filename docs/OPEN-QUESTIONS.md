@@ -8,5 +8,7 @@
 | Alta · Gestoría | ¿De dónde provienen los catálogos de municipios, clientes y gestores? ¿Cómo se mantienen sus altas y bajas? | Validación geográfica y carga de catálogos. La lista aportada se conserva tal como figura en el Excel. |
 | Media · Gestoría | ¿Las dos filas de propietario representan el mismo dato? ¿Cómo se calculan saldo, anticipos y facturación? | Captura de vehículo y movimientos económicos. |
 | Alta · Asistencia | Validar la visibilidad del usuario final y las transiciones del abogado asignado. | Permisos por expediente, historial y seguimiento. [Matriz](ACCESS-MATRIX.md) |
-| Alta · Asistencia | Entregar el procedimiento operativo. Confirmar fuentes, alertas, cobertura y reglas de asignación y cierre junto con el Excel. | Diseño verificable de la segunda prioridad. El Excel menciona WhatsApp como canal y la decisión vigente excluye su integración. |
+| Alta · Asistencia | Con el procedimiento ya recibido, confirmar el hito inicial del objetivo de arribo, el anclaje de los seguimientos de detención, las excepciones de turnado presencial y las evidencias y responsables del cierre. | Diseño verificable de la segunda prioridad. El Excel menciona WhatsApp como canal y la decisión vigente excluye su integración. |
 | Alta · Infraestructura | Entregar `R360_Tecnologias.docx` y aprobar cuenta responsable, región, presupuesto, retención, RPO/RTO y alcance de validación. | Estimación reproducible y despliegue AWS. |
+
+Las dos copias del Excel difieren en `GESTORIA`, `SEGUIMIENTO LEGAL`, `PLANTILLA 2`, `PLANTILLA 3`, `VIDEO 1 DETALLE EXPEDIENTE` y `VIDEO 2 PROVEEDOR`. Confirmar cuál se usará como referencia definitiva para Asistencia antes de resolver diferencias de campos y formatos. [Fuentes](REQUIREMENTS.md)

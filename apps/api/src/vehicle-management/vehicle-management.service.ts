@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { CaseService as CaseServiceKind, Prisma } from "@r360/database";
-import { vehicleManagementCaptureSchema } from "@r360/shared";
+import { vehicleManagementCaptureSchema, type VehicleManagementCapturePage } from "@r360/shared";
 import { z } from "zod";
 import { DatabaseService } from "../database.module.js";
 import { CaseService } from "../cases/case.service.js";
@@ -111,6 +111,28 @@ export class VehicleManagementService {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2025") throw error;
       throw new ConflictException("La captura cambió. Consulta la versión más reciente antes de corregirla.");
     }
+  }
+
+  async listCaptures(tenantId: string, after?: string): Promise<VehicleManagementCapturePage> {
+    const pageSize = 20;
+    const rows = await this.database.client.case.findMany({
+      where: { tenantId, service: CaseServiceKind.VEHICLE_MANAGEMENT, vehicleManagementCapture: { isNot: null } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(after ? { cursor: { tenantId_id: { tenantId, id: after } }, skip: 1 } : {}),
+      take: pageSize + 1,
+      select: {
+        id: true,
+        createdAt: true,
+        vehicleManagementCapture: { select: { clientName: true, entity: true, procedures: true } },
+      },
+    });
+    const page = rows.slice(0, pageSize);
+    return {
+      items: page.flatMap(({ id, createdAt, vehicleManagementCapture }) =>
+        vehicleManagementCapture ? [{ caseId: id, createdAt: createdAt.toISOString(), ...vehicleManagementCapture }] : [],
+      ),
+      nextCursor: rows.length > pageSize ? page[pageSize - 1].id : null,
+    };
   }
 
   findCapture(tenantId: string, caseId: string) {

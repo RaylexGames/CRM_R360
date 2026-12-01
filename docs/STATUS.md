@@ -30,7 +30,7 @@ Se conservó el Excel original de 14 hojas y se registró su trazabilidad. La ap
 | Calidad y compilación | Lint, tipos y compilación de Next.js y NestJS correctos. |
 | Pruebas | 9 unitarias, 1 integración PostgreSQL y 2 Playwright. La integración comprobó alta y consulta en la misma cuenta, ausencia del registro en otra y rechazo de cuenta inexistente. |
 
-La validación de Windows en CI cubre instalación, lint, tipos, compilación y pruebas unitarias. La instalación nativa y el flujo completo con PostgreSQL quedan por comprobar en un equipo Windows. El procedimiento operativo y `R360_Tecnologias.docx` están pendientes. La [matriz](REQUIREMENTS.md) detalla el avance y las [incógnitas](OPEN-QUESTIONS.md) identifican las decisiones funcionales y de AWS que requieren respuesta.
+La validación de Windows en CI cubre instalación, lint, tipos, compilación y pruebas unitarias. La instalación nativa y el flujo completo con PostgreSQL quedan por comprobar en un equipo Windows. En este incremento aún estaban pendientes el procedimiento operativo y `R360_Tecnologias.docx`. La [matriz](REQUIREMENTS.md) detalla el avance y las [incógnitas](OPEN-QUESTIONS.md) identifican las decisiones funcionales y de AWS que requieren respuesta.
 
 ## Mes 1 · Captura inicial
 
@@ -69,3 +69,19 @@ El alcance funcional disponible para prueba sigue siendo la captura inicial de G
 ### Datos de Gestoría del Excel
 
 La captura incorpora reportante, correo, tipo de pago de derechos, observaciones, marca, modelo, año y propietario según la hoja GESTORIA (filas 11–16 y 28–34). Estos campos son opcionales en la captura inicial. Las dos filas que repiten «Nombre del propietario» se representan con un campo, pendiente de confirmar si expresan conceptos distintos. Se conserva la compatibilidad de reintentos para expedientes creados antes del cambio.
+
+### Prototipo de referencia «sistem 2»
+
+El usuario confirmó que el archivo entregado corresponde a «sistem 2». La revisión estática del código identificó un tablero de expedientes, búsqueda, alta, detalle, historial, tareas y directorios. La API de demostración también incluye asignaciones, transiciones, notas, revisión documental y movimientos económicos.
+
+Se usará el Excel como fuente de los flujos y «sistem 2» como referencia para la navegación y los componentes. El primer candidato para Gestoría es el tablero de consulta conectado al alta y la corrección existentes. Cualquier listado nuevo requiere autorización y filtrado por cuenta en el servidor. Las reglas especializadas de ambos módulos se trazan al Excel y al procedimiento operativo correspondiente.
+
+El prototipo incluye un manifiesto web, almacenamiento local e identidad de demostración. R360 mantiene su integración con PostgreSQL y OIDC. Quedan por verificar el inicio de sesión real con Cognito y la instalación en dispositivos físicos desde el entorno AWS autorizado.
+
+### Recepción de fuentes y bandeja de Gestoría
+
+Se compararon ambas copias del Excel. La versión recibida añade reasignación en `GESTORIA!C25`. El procedimiento de Asistencia ya está disponible y confirma que asignar abogado no transfiere el seguimiento de Cabina. El Markdown de trabajo sirve como referencia de diseño para responsabilidad operativa e historial. [Trazabilidad](REQUIREMENTS.md)
+
+La vista autenticada de Gestoría lista 20 capturas por página, ordenadas por fecha de apertura, y abre el detalle con la consulta ya protegida. El listado devuelve datos mínimos de la cuenta autorizada. Los expedientes que aún no tienen captura quedan fuera. La ficha conserva la corrección por revisión concurrente.
+
+Pasaron el lint, la comprobación de tipos, 9 pruebas unitarias, 2 pruebas de integración sobre PostgreSQL y 6 pruebas Playwright en escritorio y móvil emulado. Una comprobación adicional con un emisor OIDC local en Chromium verificó alta, apertura desde la bandeja, corrección y actualización del resumen. La compilación de ambos servicios usó el cliente Prisma ya generado porque el servidor de binarios respondió HTTP 403. Este incremento no cambia el esquema. Quedan pendientes Cognito real, el despliegue en AWS y las reglas de asignación, transiciones y cierre.
