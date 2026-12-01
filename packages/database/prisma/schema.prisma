@@ -25,9 +25,25 @@ model Case {
   tenantId  String      @map("tenant_id") @db.Uuid
   id        String      @default(uuid()) @db.Uuid
   service   CaseService
+  vehicleManagementCapture VehicleManagementCapture?
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@id([tenantId, id])
   @@map("cases")
+}
+
+model VehicleManagementCapture {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  clientName    String   @map("client_name")
+  reporterPhone String   @map("reporter_phone")
+  vin           String
+  plate         String?
+  entity        String
+  procedures    String[]
+  case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, caseId])
+  @@map("vehicle_management_captures")
 }

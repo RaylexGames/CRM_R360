@@ -31,3 +31,11 @@ Se conservó el Excel original de 14 hojas y se registró su trazabilidad. La ap
 | Pruebas | 9 unitarias, 1 integración PostgreSQL y 2 Playwright. La integración comprobó alta y consulta en la misma cuenta, ausencia del registro en otra y rechazo de cuenta inexistente. |
 
 La validación de Windows en CI cubre instalación, lint, tipos, compilación y pruebas unitarias. La instalación nativa y el flujo completo con PostgreSQL quedan por comprobar en un equipo Windows. El procedimiento operativo y `R360_Tecnologias.docx` están pendientes. La [matriz](REQUIREMENTS.md) detalla el avance y las [incógnitas](OPEN-QUESTIONS.md) identifican las decisiones funcionales y de AWS que requieren respuesta.
+
+## Mes 1 · Captura inicial
+
+El servicio interno valida y persiste una primera captura de persona física junto con el expediente. Se comprobó el aislamiento por cuenta y que una captura inválida no crea un expediente. La revisión del formulario se activa por configuración y valida en el navegador con datos ficticios. La integración del formulario con el guardado depende de autenticar al usuario y verificar su membresía y permiso.
+
+La [publicación privada](../infra/VALIDACION.md) requiere identificar dominio y DNS, confirmar audiencia y autorizar el presupuesto y accesos AWS.
+
+Pasaron lint, tipos, compilación, 9 pruebas unitarias, 1 prueba de integración con PostgreSQL y 4 de navegador en perfiles de escritorio y móvil. La migración se aplicó y su segunda ejecución quedó sin cambios mediante el motor oficial WebAssembly de Prisma.

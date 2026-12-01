@@ -25,7 +25,7 @@ export default defineConfig({
     {
       command: `pnpm --filter @r360/web start --port ${webPort}`,
       url: webUrl,
-      env: { API_BASE_URL: apiUrl },
+      env: { API_BASE_URL: apiUrl, R360_CAPTURE_REVIEW: "true" },
     },
   ],
 });

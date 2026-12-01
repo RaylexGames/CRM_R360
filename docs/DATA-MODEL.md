@@ -7,3 +7,5 @@
 | Tipo de servicio | Enum `CaseService` con `VEHICLE_MANAGEMENT`. | Identifica las reglas aplicables al expediente. |
 
 El UUID del expediente es una clave interna. El folio operativo de Gestoría se incorporará cuando se valide la regla del consecutivo. Los bloques del Excel para cliente, vehículo, trámites, documentos y movimientos económicos serán especificaciones para las próximas migraciones. Las relaciones de negocio de una cuenta deberán usar el identificador de cuenta y la clave del registro cuando corresponda.
+
+La primera captura de persona física se guarda en `vehicle_management_captures`, con una fila por clave `(tenant_id, case_id)`. Contiene nombre, teléfono de reporte, VIN, placa opcional, entidad y selección de trámites. Un alta interna escribe expediente y detalle en una operación anidada de Prisma. El alcance excluye temporalmente catálogos de clientes, folios operativos e historial por trámite.

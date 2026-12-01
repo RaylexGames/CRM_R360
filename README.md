@@ -65,3 +65,7 @@ Playwright inicia la API y la web compiladas. En Linux, si faltan bibliotecas de
 - [Backlog](docs/BACKLOG.md)
 - [Estado y evidencia](docs/STATUS.md)
 - [Changelog](CHANGELOG.md)
+
+### Revisar captura de Gestoría
+
+Define `R360_CAPTURE_REVIEW=true` en `apps/web/.env.local` y reinicia la web. En `/gestoria` puedes validar la captura de persona física con datos ficticios. La prueba de integración comprueba el guardado interno en PostgreSQL. [Primera publicación y accesos requeridos](infra/VALIDACION.md)

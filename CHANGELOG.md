@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Mes 1 · Captura inicial de Gestoría
+
+- Formulario de revisión de persona física con las validaciones del catálogo Gestoría.
+- Persistencia interna de expediente y detalle en PostgreSQL por cuenta.
+- Guía para preparar una publicación privada con dominio y HTTPS.
+
 ## Mes 1 · Base de Gestoría Vehicular
 
 - Original del Excel, matriz de trazabilidad de 14 hojas e incógnitas por prioridad.
