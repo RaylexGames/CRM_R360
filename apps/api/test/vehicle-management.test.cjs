@@ -39,12 +39,36 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
     entity: "CDMX",
     procedures: ["Cambio de propietario"],
   };
-  const created = await gestor.createCapture(ownerId, capture);
+  const requestId = randomUUID();
+  const [created, replayed] = await Promise.all([
+    gestor.createCapture(ownerId, requestId, capture),
+    gestor.createCapture(ownerId, requestId, capture),
+  ]);
+  assert.deepEqual(replayed, created);
+  assert.equal(created.id, requestId);
+  assert.deepEqual(
+    await gestor.createCapture(ownerId, requestId.toUpperCase(), { ...capture, clientName: " Persona ficticia " }),
+    created,
+  );
   const stored = await gestor.findCapture(ownerId, created.id);
   assert.deepEqual(stored, created.vehicleManagementCapture);
   assert.equal(stored.vin, capture.vehicle.vin);
   assert.equal(stored.plate, null);
   assert.equal(await gestor.findCapture(otherId, created.id), null);
-  assert.throws(() => gestor.createCapture(ownerId, { ...capture, procedures: [] }), { name: "ZodError" });
+  await assert.rejects(
+    () => gestor.createCapture(ownerId, randomUUID(), { ...capture, procedures: [] }),
+    { name: "ZodError" },
+  );
+  await assert.rejects(
+    () => gestor.createCapture(ownerId, requestId, { ...capture, clientName: "Otra persona ficticia" }),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(
+    () => gestor.createCapture(ownerId, record.id, capture),
+    (error) => error.getStatus() === 409,
+  );
+  const otherCapture = await gestor.createCapture(otherId, requestId, capture);
+  assert.equal(otherCapture.tenantId, otherId);
+  assert.equal(otherCapture.id, requestId);
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 2);
 });

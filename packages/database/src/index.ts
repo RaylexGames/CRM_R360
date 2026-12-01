@@ -11,4 +11,4 @@ export function createDatabaseClient(connectionString: string) {
   });
 }
 
-export { CaseService } from "./generated/client.js";
+export { CaseService, Prisma } from "./generated/client.js";

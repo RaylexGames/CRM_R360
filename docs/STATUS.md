@@ -39,3 +39,7 @@ El servicio interno valida y persiste una primera captura de persona física jun
 La [publicación privada](../infra/VALIDACION.md) requiere identificar dominio y DNS, confirmar audiencia y autorizar el presupuesto y accesos AWS.
 
 Pasaron lint, tipos, compilación, 9 pruebas unitarias, 1 prueba de integración con PostgreSQL y 4 de navegador en perfiles de escritorio y móvil. La migración se aplicó y su segunda ejecución quedó sin cambios mediante el motor oficial WebAssembly de Prisma.
+
+### Reintentos de la captura de Gestoría
+
+El guardado interno acepta una clave por intento y cuenta. Repetir la misma solicitud recupera el expediente original, incluso ante dos altas concurrentes. Una clave usada con datos distintos devuelve conflicto. El formulario requerirá autenticación, membresía y permiso para invocar el guardado.
