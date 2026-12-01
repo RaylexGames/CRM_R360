@@ -79,3 +79,9 @@ Las rutas usan la base `/api/v1/cuentas/{tenantId}/gestoria/capturas` y requiere
 Configura las variables OIDC en la API y activa `R360_WEB_AUTH=true` con las variables indicadas en `apps/web/.env.example`. Registra como callback del cliente OIDC la ruta `/auth/callback` bajo el origen configurado. Usa un cliente confidencial, código de autorización, PKCE y un token de acceso para la audiencia de la API. Genera `R360_WEB_SESSION_KEY` con 32 bytes aleatorios y mantén la clave y el secreto OIDC fuera del repositorio.
 
 La identidad de prueba necesita en PostgreSQL una membresía activa para la cuenta de validación, vinculada al emisor y sujeto del proveedor. Con permisos de Gestor puede crear, consultar por identificador y corregir una captura. [Seguridad de la sesión](docs/SECURITY.md)
+
+### Instalar R360 como PWA
+
+Abre R360 desde su URL HTTPS. En Chrome o Edge de escritorio, usa el botón de instalación en la barra de direcciones o la opción de instalar desde el menú. En Chrome para Android, usa **Agregar a pantalla principal** o **Instalar aplicación**. En Safari para iPhone o iPad, abre **Compartir → Agregar a pantalla de inicio**. Las opciones dependen del navegador y de su versión.
+
+La versión instalada usa la misma aplicación y requiere conexión. El manifiesto define la instalación y los iconos de R360. El proyecto no añade un service worker ni almacena expedientes para uso desconectado.

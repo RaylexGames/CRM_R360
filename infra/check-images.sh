@@ -25,3 +25,6 @@ page=$(curl --noproxy '*' --retry 15 --retry-connrefused --max-time 10 -fsS "htt
 [[ "$page" == *"API conectada"* ]]
 capture=$(curl --noproxy '*' --max-time 10 -fsS "http://127.0.0.1:$web_port/gestoria")
 [[ "$capture" == *"Captura de Gestoría Vehicular"* ]]
+manifest=$(curl --noproxy '*' --max-time 10 -fsS "http://127.0.0.1:$web_port/manifest.webmanifest")
+[[ "$manifest" == *'"display":"standalone"'* ]]
+curl --noproxy '*' --max-time 10 -fsS -o /dev/null "http://127.0.0.1:$web_port/icons/r360-512.png"

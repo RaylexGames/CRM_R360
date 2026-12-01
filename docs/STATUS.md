@@ -59,3 +59,9 @@ Las operaciones de creación, consulta y corrección están expuestas mediante R
 ### Inicio de sesión y guardado desde la web
 
 Se conectó la interfaz de Gestoría a la API protegida. Con autenticación habilitada, la interfaz permite iniciar sesión, guardar, consultar por identificador, corregir y cerrar sesión. Una prueba local en Chromium con un emisor OIDC de prueba por HTTPS verificó PKCE, cookie HttpOnly, rechazo de escrituras de otro origen y persistencia de la corrección en PostgreSQL. La revisión sin guardado sigue disponible por configuración. Para habilitar el recorrido en la vista privada quedan por configurar el proveedor real y la membresía de Rob (Gestor).
+
+### Instalación PWA y preparación para validación
+
+Se añadió un manifiesto con modo independiente, iconos de escritorio y Android e icono de acceso directo para Apple. La imagen Docker de la web incluye los archivos públicos. Playwright comprueba que la página enlaza el manifiesto y que sus iconos responden en configuraciones de escritorio y móvil. La instalación en dispositivos físicos y en el dominio final se verificará con HTTPS en el ambiente autorizado.
+
+El alcance funcional disponible para prueba sigue siendo la captura inicial de Gestoría, con autenticación probada contra un proveedor local. Para una entrega funcional de los dos módulos faltan las reglas y recorridos pendientes trazados en la matriz, el inicio de sesión contra Cognito en la vista privada, la implementación y verificación de Asistencia Legal y la publicación autorizada en AWS.
