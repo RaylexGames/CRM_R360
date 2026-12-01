@@ -46,6 +46,11 @@ jobs:
       - run: pnpm test:integration
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Build and verify release images
+        run: |
+          docker build --target api -f infra/Dockerfile -t r360-api:validation .
+          docker build --target web -f infra/Dockerfile -t r360-web:validation .
+          bash infra/check-images.sh
 
   windows:
     runs-on: windows-latest
