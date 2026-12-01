@@ -15,6 +15,7 @@ async function bootstrap() {
       .setTitle("CRM Legal R360")
       .setDescription("API REST de CRM Legal R360")
       .setVersion("1.0")
+      .addBearerAuth()
       .build();
     SwaggerModule.setup("docs", app, () => SwaggerModule.createDocument(app, spec));
   }

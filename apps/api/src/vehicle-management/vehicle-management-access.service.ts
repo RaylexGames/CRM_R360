@@ -1,14 +1,9 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { TenantPermission } from "@r360/database";
 import { z } from "zod";
+import type { AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
 import { DatabaseService } from "../database.module.js";
 import { VehicleManagementService } from "./vehicle-management.service.js";
-
-// Este contexto se construye en el servidor después de autenticar al usuario.
-export interface AuthenticatedIdentity {
-  readonly issuer: string;
-  readonly subject: string;
-}
 
 @Injectable()
 export class VehicleManagementAccessService {

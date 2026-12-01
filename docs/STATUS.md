@@ -51,3 +51,7 @@ Se agregaron membresías por cuenta y permisos independientes para crear y consu
 ### Corrección de capturas
 
 El usuario confirmó el alcance de los módulos y que el Gestor de Gestoría puede crear, consultar y corregir. El servicio interno valida el permiso de corrección por cuenta, usa la revisión para proteger ediciones simultáneas y conserva los reintentos del alta. Inicio de sesión y edición desde la web pendientes.
+
+### API de captura autenticada
+
+Las operaciones de creación, consulta y corrección están expuestas mediante REST protegido. La configuración OIDC está desactivada por defecto. La integración local utiliza tokens de acceso firmados y prueba las solicitudes HTTP contra PostgreSQL. El inicio de sesión y la conexión de la web con estas rutas quedan pendientes de configurar el proveedor de identidad.
