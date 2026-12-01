@@ -14,7 +14,7 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
   resource: string;
   version: number;
   disabled: boolean;
-  onOpen: (id: string) => Promise<void>;
+  onOpen: (id: string, claimRevision?: number) => Promise<void>;
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [result, setResult] = useState<ListResult>();
@@ -56,16 +56,16 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
           {page.items.map((item) => (
             <li key={item.caseId} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <p className="break-words font-semibold">{item.clientName}</p>
+                <p className="break-words font-semibold">{item.clientName ?? "Disponible en la bandeja común"}</p>
                 <p className="text-sm text-slate-700">
                   {item.entity} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
                 </p>
                 <p className="text-sm text-slate-700">{item.procedures.join(", ")}</p>
               </div>
-              <button type="button" disabled={disabled} onClick={() => void onOpen(item.caseId)}
-                aria-label={`Abrir expediente de ${item.clientName}, ${item.caseId}`}
+              <button type="button" disabled={disabled} onClick={() => void onOpen(item.caseId, item.clientName === null ? item.revision : undefined)}
+                aria-label={item.clientName === null ? `Tomar expediente ${item.caseId}` : `Abrir expediente de ${item.clientName}, ${item.caseId}`}
                 className="rounded-lg border border-teal-800 px-3 py-2 font-semibold text-teal-900 disabled:opacity-60">
-                Abrir expediente
+                {item.clientName === null ? "Tomar expediente" : "Abrir expediente"}
               </button>
             </li>
           ))}

@@ -38,16 +38,21 @@ export function CaptureWorkspace() {
     else setMessage("Escribe un identificador de expediente válido.");
   }
 
-  async function openCapture(id: string) {
+  async function openCapture(id: string, claimRevision?: number) {
+    const claim = claimRevision !== undefined;
     if (isSaving || isLoading) return;
     setLoading(true);
     setMessage(undefined);
     try {
-      setRecord(await captureRequest(`${resource}/${id}`));
+      const path = `${resource}/${id}`;
+      setRecord(await captureRequest(path + (claim ? "/tomar" : ""), claim ? {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: claimRevision }),
+      } : undefined));
       setCreated(undefined);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo consultar.");
     } finally {
+      if (claim) setListVersion((version) => version + 1);
       setLoading(false);
     }
   }
@@ -73,6 +78,35 @@ export function CaptureWorkspace() {
     }
   }
 
+  async function release(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!record || isSaving || isLoading) return;
+    const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+    if (!reason) {
+      setMessage("Escribe el motivo de devolución.");
+      return;
+    }
+    setSaving(true);
+    setMessage(undefined);
+    try {
+      const response = await fetch(`${resource}/${record.caseId}/devolver`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: record.revision, reason }),
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(statusMessages[response.status] ?? "No se pudo devolver el expediente.");
+      setRecord(undefined);
+      setFormKey((key) => key + 1);
+      setMessage("Expediente devuelto a la bandeja común.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "No se pudo devolver el expediente.");
+    } finally {
+      setListVersion((version) => version + 1);
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <CaptureList resource={resource} version={listVersion} disabled={isLoading || isSaving} onOpen={openCapture} />
@@ -89,7 +123,18 @@ export function CaptureWorkspace() {
           Captura guardada. Identificador del expediente: <strong className="break-all">{created}</strong>
         </p>
       ) : (
-        <CaptureForm key={record ? `${record.caseId}:${record.revision}` : formKey} initial={record} disabled={isLoading} onSave={save} />
+        <CaptureForm key={record ? `${record.caseId}:${record.revision}` : formKey} initial={record} disabled={isLoading || isSaving} onSave={save} />
+      )}
+      {record && (
+        <form method="dialog" onSubmit={release} className="mt-6 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-4">
+          <label className="min-w-56 flex-1">Motivo de devolución
+            <input name="reason" required maxLength={500}
+              className="mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2" />
+          </label>
+          <button type="submit" disabled={isLoading || isSaving} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900">
+            Devolver a la bandeja común
+          </button>
+        </form>
       )}
       {(record || created) && (
         <button type="button" disabled={isLoading || isSaving} className="mt-4 font-semibold text-teal-900 underline" onClick={() => {

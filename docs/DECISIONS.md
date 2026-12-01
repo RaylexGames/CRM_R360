@@ -15,6 +15,8 @@
 - **Expedientes por cuenta.** El UUID interno y la clave compuesta permiten iniciar la persistencia antes de validar el folio operativo. Se centralizan las operaciones compartidas en `CaseModule`.
 - **AWS desde el inicio.** Validación y producción tendrán recursos separados y ejecutarán el mismo código. El aprovisionamiento depende de autorización.
 
+- **Responsabilidad de captura en Gestoría.** La solicitud nace en la bandeja común de su cuenta. Un gestor autorizado toma la captura mediante una actualización condicional en PostgreSQL. Mientras la tenga a su cargo, puede consultarla y corregirla. Para entregarla a otro gestor, puede devolverla a la bandeja con motivo. Los cambios de responsable se guardan junto con el evento de auditoría y avanzan la revisión de la captura. Se usa responsabilidad por expediente en este incremento.
+
 ## Propuestas por validar
 
 - Evaluar PostgreSQL Row-Level Security como capa adicional una vez definidos identidad, roles de conexión, transacciones y procesos administrativos.

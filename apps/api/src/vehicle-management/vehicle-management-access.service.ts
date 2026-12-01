@@ -18,18 +18,35 @@ export class VehicleManagementAccessService {
   }
 
   async listCaptures(identity: AuthenticatedIdentity, tenantId: string, after?: string) {
-    await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
-    return this.vehicleManagement.listCaptures(tenantId, after);
+    const permissions = await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
+    return this.vehicleManagement.listCaptures(tenantId, identity, permissions.includes(TenantPermission.VEHICLE_CAPTURE_EDIT), after);
   }
 
   async findCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string) {
     await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
-    return this.vehicleManagement.findCapture(tenantId, z.uuid().parse(caseId));
+    return this.vehicleManagement.findCapture(tenantId, z.uuid().parse(caseId), identity);
   }
 
   async correctCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number, input: unknown) {
-    await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_EDIT);
-    return this.vehicleManagement.correctCapture(tenantId, caseId, revision, input);
+    await this.assertGestor(identity, tenantId);
+    return this.vehicleManagement.correctCapture(tenantId, caseId, revision, input, identity);
+  }
+
+  async claimCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number) {
+    await this.assertGestor(identity, tenantId);
+    return this.vehicleManagement.claimCapture(tenantId, caseId, revision, identity);
+  }
+
+  async releaseCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number, reason: string) {
+    await this.assertGestor(identity, tenantId);
+    return this.vehicleManagement.releaseCapture(tenantId, caseId, revision, reason, identity);
+  }
+
+  private async assertGestor(identity: AuthenticatedIdentity, tenantId: string) {
+    const permissions = await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_EDIT);
+    if (!permissions.includes(TenantPermission.VEHICLE_CAPTURE_READ)) {
+      throw new ForbiddenException("La identidad no tiene permiso para consultar expedientes de la cuenta.");
+    }
   }
 
   private async assertPermission(identity: AuthenticatedIdentity, tenantId: string, permission: TenantPermission) {
@@ -41,5 +58,6 @@ export class VehicleManagementAccessService {
     if (!membership?.active || !membership.permissions.includes(permission)) {
       throw new ForbiddenException("La identidad no tiene permiso para esta operación en la cuenta.");
     }
+    return membership.permissions;
   }
 }

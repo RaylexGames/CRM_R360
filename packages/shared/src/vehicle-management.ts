@@ -101,10 +101,11 @@ export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSc
 export const vehicleManagementCapturePageSchema = z.object({
   items: z.array(z.object({
     caseId: z.uuid(),
-    clientName: z.string(),
+    clientName: z.string().nullable(),
     entity: z.string(),
     procedures: z.array(z.string()),
     createdAt: z.iso.datetime(),
+    revision: z.number().int().nonnegative(),
   })),
   nextCursor: z.uuid().nullable(),
 });

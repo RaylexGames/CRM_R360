@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Alta · Gestoría | ¿El consecutivo de `GV-AÑO-CONSECUTIVO` es global o por cuenta? ¿Qué zona horaria define el cambio de año y qué debe ocurrir al reintentar el guardado? | Generar folios únicos y estables. |
 | Alta · Gestoría | Un gestor puede llevar varios trámites. ¿Pueden dos trámites del mismo expediente tener gestores distintos? ¿El estado, los documentos y los pagos aplican al expediente o a cada trámite? ¿Qué estados permiten avanzar, regresar y cerrar? | Modelo de relaciones, historial, cierre y formularios. |
-| Alta · Gestoría | ¿Quién puede reasignar y cerrar un trámite en Gestoría? ¿Qué puede hacer el Supervisor y cuál es el alcance de un Administrador entre cuentas? | Autenticación, membresías y permisos por acción. |
+| Alta · Gestoría | ¿Qué etapas permiten toma, devolución o edición? ¿Cómo recupera Supervisión los expedientes de un gestor ausente o inactivo y quién puede cerrar un trámite? ¿Qué puede hacer el Supervisor y cuál es el alcance de un Administrador entre cuentas? | Autenticación, membresías y permisos por acción. |
 | Alta · Gestoría | ¿De dónde provienen los catálogos de municipios, clientes y gestores? ¿Cómo se mantienen sus altas y bajas? | Validación geográfica y carga de catálogos. La lista aportada se conserva tal como figura en el Excel. |
 | Media · Gestoría | ¿Las dos filas de propietario representan el mismo dato? ¿Cómo se calculan saldo, anticipos y facturación? | Captura de vehículo y movimientos económicos. |
 | Alta · Asistencia | Validar la visibilidad del usuario final y las transiciones del abogado asignado. | Permisos por expediente, historial y seguimiento. [Matriz](ACCESS-MATRIX.md) |
