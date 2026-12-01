@@ -43,6 +43,8 @@ model VehicleManagementCapture {
   plate         String?
   entity        String
   procedures    String[]
+  revision      Int      @default(0)
+  creationFingerprint String? @map("creation_fingerprint")
   case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
 
   @@id([tenantId, caseId])
@@ -52,6 +54,7 @@ model VehicleManagementCapture {
 enum TenantPermission {
   VEHICLE_CAPTURE_CREATE
   VEHICLE_CAPTURE_READ
+  VEHICLE_CAPTURE_EDIT
 }
 
 model TenantMembership {

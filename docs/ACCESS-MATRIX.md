@@ -1,6 +1,6 @@
 # Perfiles y acceso por expediente
 
-La conversación de definición distingue perfiles de operación, aseguradoras, usuarios finales y abogados. El término «módulo 1» se interpreta provisionalmente como Asistencia Legal Automovilística por sus referencias a cabina y abogados. Falta confirmar esa correspondencia y qué permisos aplican a Gestoría Vehicular.
+La conversación de definición distingue perfiles de operación, aseguradoras, usuarios finales y abogados. El usuario confirmó que «módulo 1» se refiere a Asistencia Legal Automovilística.
 
 ## Reglas indicadas para el módulo de cabina y abogados
 
@@ -17,6 +17,6 @@ La aplicación debe combinar acción permitida y alcance del expediente. La memb
 
 ## Aplicación inicial a Gestoría Vehicular
 
-La hoja GESTORIA enumera Administrador, Supervisor, Gestor y Cliente - Usuario. Por ahora se implementaron permisos internos independientes de creación y consulta por cuenta. La separación entre aseguradora y usuario final, el acceso por expediente y el perfil Abogado requieren confirmar su aplicación a Gestoría. Los permisos que amplían el alcance se incorporarán después de validar esa matriz.
+La hoja GESTORIA enumera Administrador, Supervisor, Gestor y Cliente - Usuario. El usuario confirmó que el Gestor puede crear, consultar y corregir expedientes de Gestoría. Las filas A25 y A67:A71 contemplan la asignación de gestor y el módulo de permisos. Se implementaron permisos internos independientes de creación, consulta y corrección por cuenta para los campos disponibles de la captura inicial. La separación entre aseguradora y usuario final, el acceso por expediente y el perfil Abogado requieren confirmar su aplicación a Gestoría. Los permisos que amplían el alcance se incorporarán después de validar esa matriz.
 
 Para la ronda de pruebas se prevén identidades separadas bajo el nombre Rob por perfil. Se usarán datos sintéticos. La creación de cuentas de prueba depende de conectar el proveedor de identidad y aprobar sus asignaciones. El correo real de recepción se configurará al invitar a los usuarios.

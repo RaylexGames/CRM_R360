@@ -27,6 +27,11 @@ export class VehicleManagementAccessService {
     return this.vehicleManagement.findCapture(tenantId, z.uuid().parse(caseId));
   }
 
+  async correctCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number, input: unknown) {
+    await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_EDIT);
+    return this.vehicleManagement.correctCapture(tenantId, caseId, revision, input);
+  }
+
   private async assertPermission(identity: AuthenticatedIdentity, tenantId: string, permission: TenantPermission) {
     const { issuer, subject } = identity;
     const membership = await this.database.client.tenantMembership.findUnique({
