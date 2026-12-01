@@ -75,3 +75,14 @@ export const vehicleManagementVehicleSchema = z.object({
   vin: z.string().trim().min(1),
   plate: z.string().trim().optional(),
 });
+
+// Primera captura de persona física. El catálogo de personas morales tiene su propio recorrido.
+export const vehicleManagementCaptureSchema = z.object({
+  clientName: z.string().trim().min(1, "Escribe el nombre del cliente.").max(250),
+  reporterPhone: vehicleManagementPhoneSchema,
+  vehicle: vehicleManagementVehicleSchema,
+  entity: z.enum(vehicleManagementEntities),
+  procedures: vehicleManagementProceduresSchema,
+});
+
+export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSchema>;
