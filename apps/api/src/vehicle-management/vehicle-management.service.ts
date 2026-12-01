@@ -9,17 +9,34 @@ import { CaseService } from "../cases/case.service.js";
 const captureOmit = { creationFingerprint: true } as const;
 
 function parseCapture(input: unknown) {
-  const { vehicle, ...capture } = vehicleManagementCaptureSchema.parse(input);
-  return { ...capture, vin: vehicle.vin, plate: vehicle.plate || null };
+  const { vehicle, reporterName, reporterEmail, paymentSource, notes, ...capture } = vehicleManagementCaptureSchema.parse(input);
+  return {
+    ...capture,
+    vin: vehicle.vin,
+    plate: vehicle.plate || null,
+    reporterName: reporterName ?? null,
+    reporterEmail: reporterEmail ?? null,
+    paymentSource: paymentSource ?? null,
+    notes: notes ?? null,
+    vehicleBrand: vehicle.brand ?? null,
+    vehicleModel: vehicle.model ?? null,
+    vehicleYear: vehicle.year ?? null,
+    ownerName: vehicle.ownerName ?? null,
+  };
 }
 
 type CaptureFields = Pick<Prisma.VehicleManagementCaptureGetPayload<object>, keyof ReturnType<typeof parseCapture>>;
 
 function fingerprint(capture: CaptureFields) {
   const { clientName, reporterPhone, entity, procedures, vin, plate } = capture;
-  return createHash("sha256")
-    .update(JSON.stringify([clientName, reporterPhone, entity, procedures, vin, plate]))
-    .digest("hex");
+  const initial = [clientName, reporterPhone, entity, procedures, vin, plate];
+  const additional = [
+    capture.reporterName, capture.reporterEmail, capture.paymentSource, capture.notes,
+    capture.vehicleBrand, capture.vehicleModel, capture.vehicleYear, capture.ownerName,
+  ];
+  // Conserva la huella anterior para reintentar altas hechas antes de estos campos.
+  const fields = additional.some((value) => value !== null) ? [...initial, additional] : initial;
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
 @Injectable()

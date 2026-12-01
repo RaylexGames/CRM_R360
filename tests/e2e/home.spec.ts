@@ -21,7 +21,10 @@ test("valida una captura sintética de Gestoría sin guardar datos", async ({ pa
   await page.goto("/gestoria");
   await page.getByLabel("Nombre del cliente").fill("Persona ficticia");
   await page.getByLabel("Teléfono de quien reporta").fill("0000000001");
+  await page.getByLabel("Correo electrónico").fill("reportante@example.test");
+  await page.getByLabel("Tipo de pago de derechos").selectOption("fondo");
   await page.getByLabel("Serie o VIN").fill("VIN-FICTICIO");
+  await page.getByLabel("Año del vehículo").fill("2020");
   await page.getByLabel("Entidad", { exact: true }).selectOption("CDMX");
   await page.getByRole("button", { name: "Validar captura" }).click();
   await expect(page.getByRole("status")).toHaveText("Selecciona entre uno y seis trámites.");

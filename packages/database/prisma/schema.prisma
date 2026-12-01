@@ -39,8 +39,16 @@ model VehicleManagementCapture {
   caseId        String   @map("case_id") @db.Uuid
   clientName    String   @map("client_name")
   reporterPhone String   @map("reporter_phone")
+  reporterName  String?  @map("reporter_name")
+  reporterEmail String?  @map("reporter_email")
+  paymentSource String?  @map("payment_source")
+  notes         String?
   vin           String
   plate         String?
+  vehicleBrand  String?  @map("vehicle_brand")
+  vehicleModel  String?  @map("vehicle_model")
+  vehicleYear   String?  @map("vehicle_year")
+  ownerName     String?  @map("owner_name")
   entity        String
   procedures    String[]
   revision      Int      @default(0)

@@ -5,6 +5,7 @@ import {
   type VehicleManagementCapture,
   vehicleManagementCaptureSchema,
   vehicleManagementEntities,
+  vehicleManagementPaymentSources,
   vehicleProcedureTypes,
 } from "@r360/shared";
 
@@ -15,8 +16,16 @@ export interface StoredCapture {
   revision: number;
   clientName: string;
   reporterPhone: string;
+  reporterName: string | null;
+  reporterEmail: string | null;
+  paymentSource: string | null;
+  notes: string | null;
   vin: string;
   plate: string | null;
+  vehicleBrand: string | null;
+  vehicleModel: string | null;
+  vehicleYear: string | null;
+  ownerName: string | null;
   entity: string;
   procedures: string[];
 }
@@ -41,14 +50,29 @@ export function CaptureForm({ initial, disabled, onSave }: Props) {
     const result = vehicleManagementCaptureSchema.safeParse({
       clientName: values.get("clientName"),
       reporterPhone: values.get("reporterPhone"),
-      vehicle: { vin: values.get("vin"), plate: values.get("plate") },
+      reporterName: values.get("reporterName"),
+      reporterEmail: values.get("reporterEmail"),
+      paymentSource: values.get("paymentSource") || undefined,
+      notes: values.get("notes"),
+      vehicle: {
+        vin: values.get("vin"),
+        plate: values.get("plate"),
+        brand: values.get("vehicleBrand"),
+        model: values.get("vehicleModel"),
+        year: values.get("vehicleYear"),
+        ownerName: values.get("ownerName"),
+      },
       entity: values.get("entity"),
       procedures: values.getAll("procedures"),
     });
     const labels = {
       clientName: "Revisa el nombre del cliente.",
       reporterPhone: "Escribe un teléfono de 10 dígitos.",
-      vehicle: "Escribe la serie o VIN.",
+      reporterName: "Revisa el nombre de quien reporta.",
+      reporterEmail: "Revisa el correo de quien reporta.",
+      paymentSource: "Selecciona un tipo de pago del catálogo.",
+      notes: "Revisa las observaciones.",
+      vehicle: "Revisa el VIN y los datos del vehículo.",
       entity: "Selecciona una entidad.",
       procedures: "Selecciona entre uno y seis trámites.",
     };
@@ -80,11 +104,31 @@ export function CaptureForm({ initial, disabled, onSave }: Props) {
   return (
     <form method="dialog" className="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8" onSubmit={validate} onChange={() => setMessage(undefined)}>
       <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 text-lg font-semibold">Cliente y vehículo</legend>
+        <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
         <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
+        <label>Persona que reporta<input className={inputStyle} name="reporterName" defaultValue={initial?.reporterName ?? ""} maxLength={250} /></label>
         <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" required /></label>
+        <label>Correo electrónico<input className={inputStyle} name="reporterEmail" defaultValue={initial?.reporterEmail ?? ""} type="email" maxLength={254} /></label>
+        <div>
+          <label htmlFor="capture-payment-source">Tipo de pago de derechos</label>
+          <select className={inputStyle} id="capture-payment-source" name="paymentSource" defaultValue={initial?.paymentSource ?? ""}>
+            <option value="">Sin especificar</option>
+            {vehicleManagementPaymentSources.map((source) => <option key={source}>{source}</option>)}
+          </select>
+        </div>
+        <label className="sm:col-span-2">Observaciones<textarea className={inputStyle} name="notes" defaultValue={initial?.notes ?? ""} maxLength={4000} rows={3} /></label>
+      </fieldset>
+      <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-lg font-semibold">Vehículo</legend>
         <label>Serie o VIN<input className={inputStyle} name="vin" defaultValue={initial?.vin} required /></label>
         <label>Placa (opcional)<input className={inputStyle} name="plate" defaultValue={initial?.plate ?? ""} /></label>
+        <label>Marca<input className={inputStyle} name="vehicleBrand" defaultValue={initial?.vehicleBrand ?? ""} maxLength={120} /></label>
+        <label>Modelo<input className={inputStyle} name="vehicleModel" defaultValue={initial?.vehicleModel ?? ""} maxLength={120} /></label>
+        <label>Año del vehículo<input className={inputStyle} name="vehicleYear" defaultValue={initial?.vehicleYear ?? ""} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} /></label>
+        <label>Nombre del propietario<input className={inputStyle} name="ownerName" defaultValue={initial?.ownerName ?? ""} maxLength={250} /></label>
+      </fieldset>
+      <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 text-lg font-semibold">Trámites solicitados</legend>
         <div>
           <label htmlFor="capture-entity">Entidad</label>
           <select className={inputStyle} id="capture-entity" name="entity" defaultValue={initial?.entity ?? ""} required>
@@ -92,9 +136,6 @@ export function CaptureForm({ initial, disabled, onSave }: Props) {
             {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
           </select>
         </div>
-      </fieldset>
-      <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 text-lg font-semibold">Trámites solicitados</legend>
         <p className="text-sm text-slate-700 sm:col-span-2">Selecciona entre uno y seis.</p>
         {vehicleProcedureTypes.map((procedure) => (
           <label key={procedure} className="flex items-start gap-3">
