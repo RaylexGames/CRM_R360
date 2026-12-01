@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim AS dependencies
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install --global pnpm@11.25.0
@@ -6,6 +6,14 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/ apps/
 COPY packages/ packages/
 RUN pnpm install --frozen-lockfile
+
+FROM dependencies AS migrate
+WORKDIR /app/packages/database
+RUN node node_modules/prisma/build/index.js version
+USER node
+CMD ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+
+FROM dependencies AS build
 RUN NEXT_STANDALONE=true pnpm build
 
 FROM build AS api-package

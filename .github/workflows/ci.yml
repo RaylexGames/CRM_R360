@@ -39,7 +39,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm db:migrate
+      - name: Apply migrations with the release image
+        run: |
+          docker build --target migrate -f infra/Dockerfile -t r360-migrate:validation .
+          docker run --rm --network host -e DATABASE_URL r360-migrate:validation
+          docker run --rm --network host -e DATABASE_URL r360-migrate:validation
       - run: pnpm db:status
       - run: pnpm build
       - run: pnpm test

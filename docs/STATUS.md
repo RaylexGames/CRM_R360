@@ -91,3 +91,9 @@ Pasaron el lint, la comprobación de tipos, 9 pruebas unitarias, 2 pruebas de in
 Las capturas nuevas y las existentes sin responsable aparecen en una bandeja común por cuenta. Los gestores con permisos de consulta y corrección pueden ver un resumen sin el nombre del cliente y tomar una captura. Una vez asignada, el detalle y la edición se limitan al responsable. Devolverla con motivo permite que otro gestor la tome. Cada cambio se registra en PostgreSQL con actor, acción y fecha. La revisión evita que una solicitud antigua vuelva a tomar o modifique la captura después de un cambio de responsable.
 
 La migración se aplicó en PostgreSQL local y una segunda ejecución confirmó que no quedaban migraciones pendientes. La prueba de integración verificó toma concurrente, aislamiento, corrección y devolución con historial. En Chromium se comprobó el recorrido de alta, toma, corrección y devolución usando OIDC local. La responsabilidad se asigna al expediente durante la captura editable. Quedan pendientes las reglas por etapa, el rescate por Supervisión y el despliegue en AWS.
+
+### Candidato para primera publicación
+
+Se preparó un candidato consolidado sobre la bandeja de Gestoría. El contenedor de migración ejecuta Prisma como una tarea separada antes de arrancar la API. La [guía de producción](../infra/PRODUCCION.md) documenta promoción, verificación y recuperación.
+
+El documento público de descubrimiento del grupo Cognito de validación respondió y anuncia el flujo de código. Falta comprobar el inicio de sesión contra el dominio definitivo. Codex no dispone de identidad AWS y el entorno denegó la conexión con STS. No hay despliegue de este candidato en AWS verificado. El alcance funcional sigue siendo la captura inicial de Gestoría, no la operación completa de ambos módulos.
