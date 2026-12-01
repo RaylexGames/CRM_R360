@@ -24,7 +24,7 @@ export default async function Home() {
             ? "La API respondió y comprobó el acceso a PostgreSQL."
             : "No se pudo verificar la API o su conexión con PostgreSQL. Recarga la página para volver a comprobarlo."}
         </p>
-        {process.env.R360_CAPTURE_REVIEW === "true" && (
+        {(process.env.R360_CAPTURE_REVIEW === "true" || process.env.R360_WEB_AUTH === "true") && (
           <Link href="/gestoria" className="mt-5 inline-block font-semibold text-teal-800 underline">Abrir captura de Gestoría</Link>
         )}
       </section>

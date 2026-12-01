@@ -1,0 +1,142 @@
+import { EncryptJWT, jwtDecrypt } from "jose";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import * as oidc from "openid-client";
+import { z } from "zod";
+
+function isHttpOrigin(value: string) {
+  const url = new URL(value);
+  return url.origin === value && (url.protocol === "https:" ||
+    (url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)));
+}
+
+const settingsSchema = z.object({
+  origin: z.url().refine(isHttpOrigin),
+  issuer: z.url({ protocol: /^https$/ }),
+  clientId: z.string().min(1),
+  clientSecret: z.string().min(1),
+  audience: z.url({ protocol: /^https$/ }),
+  tenantId: z.uuid(),
+  secret: z.string().regex(/^[0-9a-f]{64}$/i),
+});
+
+export function webAuthSettings() {
+  if (process.env.R360_WEB_AUTH !== "true") return undefined;
+  return settingsSchema.parse({
+    origin: process.env.R360_WEB_ORIGIN,
+    issuer: process.env.R360_OIDC_ISSUER,
+    clientId: process.env.R360_OIDC_CLIENT_ID,
+    clientSecret: process.env.R360_OIDC_CLIENT_SECRET,
+    audience: process.env.R360_OIDC_API_AUDIENCE,
+    tenantId: process.env.R360_GESTORIA_TENANT_ID,
+    secret: process.env.R360_WEB_SESSION_KEY,
+  });
+}
+
+export type WebAuthSettings = NonNullable<ReturnType<typeof webAuthSettings>>;
+
+export const sessionName = "r360_session";
+export const transactionName = "r360_oidc";
+
+const transactionSchema = z.object({ state: z.string(), nonce: z.string(), verifier: z.string() });
+const sessionSchema = z.object({ token: z.string().min(1) });
+
+function key(settings: WebAuthSettings) {
+  return Buffer.from(settings.secret, "hex");
+}
+
+function cookieOptions(settings: WebAuthSettings) {
+  return { httpOnly: true, secure: settings.origin.startsWith("https:"), sameSite: "lax" as const, path: "/" };
+}
+
+async function storeCookie(
+  settings: WebAuthSettings,
+  name: string,
+  data: Record<string, string>,
+  lifetime: number,
+) {
+  const value = await new EncryptJWT(data)
+    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .setAudience(name)
+    .setIssuer(settings.origin)
+    .setExpirationTime(Math.floor(Date.now() / 1000) + lifetime)
+    .encrypt(key(settings));
+  if (value.length > 3_800) throw new Error("La sesión excede el tamaño de una cookie.");
+  (await cookies()).set(name, value, { ...cookieOptions(settings), maxAge: lifetime });
+}
+
+async function readCookie(settings: WebAuthSettings, name: string) {
+  const value = (await cookies()).get(name)?.value;
+  if (!value) return undefined;
+  try {
+    const { payload } = await jwtDecrypt(value, key(settings), {
+      audience: name, issuer: settings.origin, keyManagementAlgorithms: ["dir"], contentEncryptionAlgorithms: ["A256GCM"],
+      requiredClaims: ["exp"],
+    });
+    return payload;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function clearAuthCookie(settings: WebAuthSettings, name: string) {
+  (await cookies()).set(name, "", { ...cookieOptions(settings), maxAge: 0 });
+}
+
+export async function sessionAccessToken(settings: WebAuthSettings) {
+  const result = sessionSchema.safeParse(await readCookie(settings, sessionName));
+  return result.success ? result.data.token : undefined;
+}
+
+export function authRedirect(settings: WebAuthSettings, path: string) {
+  return NextResponse.redirect(new URL(path, settings.origin), {
+    status: 303,
+    headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
+}
+
+function discover(settings: WebAuthSettings) {
+  return oidc.discovery(
+    new URL(settings.issuer),
+    settings.clientId,
+    undefined,
+    oidc.ClientSecretBasic(settings.clientSecret),
+    { timeout: 5 },
+  );
+}
+
+export async function beginSignIn(settings: WebAuthSettings) {
+  const configuration = await discover(settings);
+  const transaction = {
+    state: oidc.randomState(),
+    nonce: oidc.randomNonce(),
+    verifier: oidc.randomPKCECodeVerifier(),
+  };
+  const url = oidc.buildAuthorizationUrl(configuration, {
+    redirect_uri: new URL("/auth/callback", settings.origin).href,
+    scope: "openid",
+    resource: settings.audience,
+    state: transaction.state,
+    nonce: transaction.nonce,
+    code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
+    code_challenge_method: "S256",
+  });
+  await storeCookie(settings, transactionName, transaction, 600);
+  return url;
+}
+
+export async function completeSignIn(settings: WebAuthSettings, request: Request) {
+  const transaction = transactionSchema.parse(await readCookie(settings, transactionName));
+  const callback = new URL("/auth/callback", settings.origin);
+  callback.search = new URL(request.url).search;
+  const result = await oidc.authorizationCodeGrant(await discover(settings), callback, {
+    expectedState: transaction.state,
+    expectedNonce: transaction.nonce,
+    pkceCodeVerifier: transaction.verifier,
+  }, { resource: settings.audience });
+  if (!result.access_token || result.token_type.toLowerCase() !== "bearer" ||
+      !result.expires_in || result.expires_in <= 0) {
+    throw new Error("El proveedor no emitió un token de acceso válido.");
+  }
+  await storeCookie(settings, sessionName, { token: result.access_token }, Math.min(result.expires_in, 3_600));
+}
