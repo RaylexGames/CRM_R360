@@ -37,7 +37,10 @@ async function proxy(request: Request, { params }: Context) {
 
   const parts = (await params).casePath ?? [];
   const id = z.uuid().safeParse(parts[0]);
-  if (method === "POST" ? parts.length !== 0 : parts.length !== 1 || !id.success) {
+  const isCollection = parts.length === 0;
+  const isDetail = parts.length === 1 && id.success;
+  const validPath = isCollection ? method !== "PATCH" : isDetail && method !== "POST";
+  if (!validPath) {
     return new Response(null, { status: 404, headers: cacheHeaders });
   }
 
@@ -53,6 +56,11 @@ async function proxy(request: Request, { params }: Context) {
   const base = process.env.API_BASE_URL ?? "http://127.0.0.1:3001";
   const path = `/api/v1/cuentas/${settings.tenantId}/gestoria/capturas`;
   const url = new URL(id.success ? `${path}/${id.data}` : path, base);
+  if (method === "GET" && isCollection) {
+    const cursors = new URL(request.url).searchParams.getAll("after");
+    if (cursors.length > 1) return new Response(null, { status: 400, headers: cacheHeaders });
+    if (cursors.length === 1) url.searchParams.set("after", cursors[0]);
+  }
   try {
     const result = await fetch(url, {
       method,

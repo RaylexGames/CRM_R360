@@ -8,6 +8,8 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
 export {
   vehicleManagementCaptureSchema,
+  vehicleManagementCapturePageSchema,
+  type VehicleManagementCapturePage,
   type VehicleManagementCapture,
   vehicleManagementEntities,
   vehicleManagementPaymentSources,

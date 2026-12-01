@@ -162,8 +162,8 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   t.after(async () => {
     try {
       await database.tenantMembership.deleteMany({ where: { tenantId } });
-      await database.vehicleManagementCapture.deleteMany({ where: { tenantId } });
-      await database.case.deleteMany({ where: { tenantId } });
+      await database.vehicleManagementCapture.deleteMany({ where: { tenantId: { in: [tenantId, otherId] } } });
+      await database.case.deleteMany({ where: { tenantId: { in: [tenantId, otherId] } } });
       await database.tenant.deleteMany({ where: { id: { in: [tenantId, otherId] } } });
     } finally {
       await app.close();
@@ -247,12 +247,45 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "/" + randomUUID(), { bearer: reviewToken }), 404);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 200);
 
-  const correction = { revision: 0, capture: { ...capture, clientName: "Nombre ficticio corregido" } };
+  const secondId = randomUUID();
+  const multipleProcedures = [...capture.procedures, "Pago de tenencia"];
+  const second = await request(route, {
+    method: "POST", bearer: token, body: { ...capture, procedures: multipleProcedures }, key: secondId,
+  });
+  assert.equal(second.status, 201);
+  assert.deepEqual((await second.json()).procedures, multipleProcedures);
+
+  const remaining = Array.from({ length: 19 }, () => randomUUID());
+  const service = app.get(VehicleManagementService);
+  await Promise.all(remaining.map((id) => service.createCapture(tenantId, id, capture)));
+  await service.createCapture(otherId, randomUUID(), { ...capture, clientName: "Otra cuenta" });
+  await service.createCase(tenantId);
+  await database.case.updateMany({ where: { tenantId }, data: { createdAt: new Date("2026-01-01T12:00:00.000Z") } });
+
+  assert.equal(await getStatus(route), 401);
+  assert.equal(await getStatus(route.replace(tenantId, otherId), { bearer: reviewToken }), 403);
+  assert.equal(await getStatus(route + "?after=invalido", { bearer: reviewToken }), 400);
+  const list = await request(route, { bearer: reviewToken });
+  assert.equal(list.status, 200);
+  assert.equal(list.headers.get("cache-control"), "no-store");
+  const firstPage = await list.json();
+  assert.equal(firstPage.items.length, 20);
+  assert.equal(firstPage.nextCursor, firstPage.items.at(-1).caseId);
+  assert.deepEqual(Object.keys(firstPage.items[0]).sort(), ["caseId", "clientName", "createdAt", "entity", "procedures"]);
+  const next = await request(route + "?after=" + firstPage.nextCursor, { bearer: reviewToken });
+  assert.equal(next.status, 200);
+  const lastPage = await next.json();
+  assert.equal(lastPage.nextCursor, null);
+  const listedIds = [...firstPage.items, ...lastPage.items].map((item) => item.caseId);
+  assert.deepEqual(listedIds, [caseId, secondId, ...remaining].sort().reverse());
+
+  const correction = { revision: 0, capture: { ...capture, clientName: "Nombre ficticio corregido", procedures: multipleProcedures } };
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: reviewToken, body: correction }), 403);
   const updated = await request(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction });
   assert.equal(updated.status, 200);
   const revised = await updated.json();
   assert.equal(revised.revision, 1);
+  assert.deepEqual(revised.procedures, multipleProcedures);
   assert.equal(revised.notes, capture.notes);
   assert.equal(revised.vehicleBrand, capture.vehicle.brand);
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction }), 409);
@@ -262,4 +295,5 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
 
   await database.tenantMembership.updateMany({ where: { tenantId, issuer, subject: revisora }, data: { active: false } });
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 403);
+  assert.equal(await getStatus(route, { bearer: reviewToken }), 403);
 });

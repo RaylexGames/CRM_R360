@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -50,6 +51,18 @@ export class VehicleManagementController {
     const capture = validated(vehicleManagementCaptureSchema, input, "Revisa los datos de la captura.");
     const result = await this.access.createCapture(request.identity, accountId, key, capture);
     return result.vehicleManagementCapture;
+  }
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  list(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Query("after") after: unknown,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const cursor = validated(uuid.optional(), after, "El cursor debe ser un UUID.");
+    return this.access.listCaptures(request.identity, accountId, cursor);
   }
 
   @Get(":caseId")

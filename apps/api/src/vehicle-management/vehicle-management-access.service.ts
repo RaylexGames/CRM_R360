@@ -17,6 +17,11 @@ export class VehicleManagementAccessService {
     return this.vehicleManagement.createCapture(tenantId, requestId, input);
   }
 
+  async listCaptures(identity: AuthenticatedIdentity, tenantId: string, after?: string) {
+    await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
+    return this.vehicleManagement.listCaptures(tenantId, after);
+  }
+
   async findCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string) {
     await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
     return this.vehicleManagement.findCapture(tenantId, z.uuid().parse(caseId));

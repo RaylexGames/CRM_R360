@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { VehicleManagementCapture } from "@r360/shared";
 import { z } from "zod";
 import { CaptureForm, type StoredCapture } from "./capture-form";
+import { CaptureList } from "./capture-list";
 
 const resource = "/api/gestoria/capturas";
 const statusMessages: Record<number, string> = {
@@ -27,19 +28,22 @@ export function CaptureWorkspace() {
   const [isLoading, setLoading] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const [listVersion, setListVersion] = useState(0);
 
   async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSaving || isLoading) return;
     const id = z.uuid().safeParse(new FormData(event.currentTarget).get("caseId"));
-    if (!id.success) {
-      setMessage("Escribe un identificador de expediente válido.");
-      return;
-    }
+    if (id.success) await openCapture(id.data);
+    else setMessage("Escribe un identificador de expediente válido.");
+  }
+
+  async function openCapture(id: string) {
+    if (isSaving || isLoading) return;
     setLoading(true);
     setMessage(undefined);
     try {
-      setRecord(await captureRequest(`${resource}/${id.data}`));
+      setRecord(await captureRequest(`${resource}/${id}`));
       setCreated(undefined);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo consultar.");
@@ -56,6 +60,7 @@ export function CaptureWorkspace() {
         headers: { "Content-Type": "application/json", ...(record ? {} : { "Idempotency-Key": requestId }) },
         body: JSON.stringify(record ? { revision: record.revision, capture } : capture),
       });
+      setListVersion((version) => version + 1);
       if (record) {
         setRecord(result);
         setMessage("Corrección guardada.");
@@ -70,6 +75,7 @@ export function CaptureWorkspace() {
 
   return (
     <>
+      <CaptureList resource={resource} version={listVersion} disabled={isLoading || isSaving} onOpen={openCapture} />
       <form method="dialog" onSubmit={lookup} className="mt-6 flex flex-wrap items-end gap-2">
         <label className="min-w-56 flex-1">Identificador de expediente
           <input name="caseId" className="mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2" required />

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Mes 1 · Bandeja de Gestoría
+
+- Consulta paginada de expedientes con sesión, permiso de lectura y filtro por cuenta.
+- Comparación de las dos copias del Excel y trazabilidad del procedimiento jurídico recibido.
+
 ## Mes 1 · Captura inicial de Gestoría
 
 - Formulario de revisión de persona física con las validaciones del catálogo Gestoría.
