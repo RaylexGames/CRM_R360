@@ -47,3 +47,7 @@ El guardado interno acepta una clave por intento y cuenta. Repetir la misma soli
 ### Permisos de la captura
 
 Se agregaron membresías por cuenta y permisos independientes para crear y consultar. La hoja GESTORIA enumera Administrador, Supervisor, Gestor y Cliente - Usuario en A68:A71. La asignación de acciones a esos perfiles y el inicio de sesión siguen pendientes.
+
+### Corrección de capturas
+
+El usuario confirmó el alcance de los módulos y que el Gestor de Gestoría puede crear, consultar y corregir. El servicio interno valida el permiso de corrección por cuenta, usa la revisión para proteger ediciones simultáneas y conserva los reintentos del alta. Inicio de sesión y edición desde la web pendientes.
