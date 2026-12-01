@@ -42,7 +42,7 @@ Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación descr
 
 | ID | Fuente | Aceptación prevista |
 | --- | --- | --- |
-| TR-01 | Contrato A.1–A.2 y A.5, cotización §5 | PWA instalable, segregación, reintentos sin duplicados, aviso de edición concurrente, trazabilidad, tareas, fotos a PDF y controles de completitud. |
+| TR-01 | Contrato A.1–A.2 y A.5, cotización §5 | Guardado interno de Gestoría con reintento seguro implementado. Pendientes PWA instalable, segregación, reintentos sin duplicados, aviso de edición concurrente, trazabilidad, tareas, fotos a PDF y controles de completitud. |
 | TR-02 | Contrato A.3, cotización §§3 y 5 | Verificar recepción, asignación, monitoreo y cierre de Asistencia Legal. Revisiones cada 4 horas y luego cada 8 después de 24 horas o conforme a instrucción registrada. Medir por separado arribo condicionado y activación crítica. |
 | TR-03 | Contrato A.4 y A.6–A.8, cotización §§3, 5 y 7 | Verificar ampliaciones, API versionada, intercambio, exportación y validación por cuenta. Entregar guías, diseños, inventario y capacitación. |
 | TR-04 | Contrato §9 y anexos B y E, cotización §§3 y 7 | Registrar arranque, versión, evidencia, aceptación expresa y transferencia. |
