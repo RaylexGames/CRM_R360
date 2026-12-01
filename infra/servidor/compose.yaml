@@ -1,0 +1,64 @@
+services:
+  proxy:
+    image: ${R360_PROXY_IMAGE:?Define la imagen de Caddy}
+    restart: unless-stopped
+    environment:
+      R360_HOSTNAME: ${R360_HOSTNAME:?Define el dominio de este entorno}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy_data:/data
+      - proxy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+
+  web:
+    image: ${R360_WEB_IMAGE:?Define la imagen web}
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://api:3001
+      R360_CAPTURE_REVIEW: "false"
+      R360_WEB_AUTH: "true"
+      R360_WEB_ORIGIN: https://${R360_HOSTNAME:?Define el dominio de este entorno}
+      R360_OIDC_ISSUER: ${R360_OIDC_ISSUER:?Define el emisor Cognito}
+      R360_OIDC_CLIENT_ID: ${R360_OIDC_CLIENT_ID:?Define el cliente Cognito}
+      R360_OIDC_CLIENT_SECRET: ${R360_OIDC_CLIENT_SECRET:?Configura el secreto del cliente}
+      R360_OIDC_API_AUDIENCE: ${R360_OIDC_API_AUDIENCE:?Define la audiencia de la API}
+      R360_GESTORIA_TENANT_ID: ${R360_GESTORIA_TENANT_ID:?Define la cuenta de Gestoría}
+      R360_WEB_SESSION_KEY: ${R360_WEB_SESSION_KEY:?Configura la clave de sesión}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    image: ${R360_API_IMAGE:?Define la imagen API}
+    restart: unless-stopped
+    environment:
+      API_HOST: 0.0.0.0
+      SWAGGER_ENABLED: "false"
+      DATABASE_URL: ${R360_DATABASE_URL:?Configura la conexión de operación}
+      OIDC_ISSUER: ${R360_OIDC_ISSUER:?Define el emisor Cognito}
+      OIDC_JWKS_URL: ${R360_OIDC_JWKS_URL:?Define la URL de claves del emisor}
+      OIDC_API_AUDIENCE: ${R360_OIDC_API_AUDIENCE:?Define la audiencia de la API}
+    volumes: &postgres_ca
+      - ${R360_POSTGRES_CA_FILE:?Define la ruta del certificado CA}:/run/r360/postgres-ca.pem:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/api/v1/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  migrate:
+    profiles: [migration]
+    image: ${R360_MIGRATE_IMAGE:?Define la imagen de migraciones}
+    environment:
+      DATABASE_URL: ${R360_MIGRATE_DATABASE_URL:?Configura la conexión de migración}
+    volumes: *postgres_ca
+
+volumes:
+  proxy_data:
+  proxy_config:

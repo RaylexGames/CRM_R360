@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Mes 1 · Preparación de servidor
+
+- Configuración de Docker Compose para un servidor con HTTPS y PostgreSQL externo.
+
 ## Mes 1 · Toma y devolución de expedientes
 
 - Bandeja común de nuevas capturas por cuenta. Toma exclusiva y devolución con motivo e historial.

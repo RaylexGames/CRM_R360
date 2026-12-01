@@ -25,3 +25,5 @@ La persona responsable de AWS debe confirmar titularidad y facturación, región
 La secuencia propuesta es confirmar presupuesto y permisos, definir infraestructura como código, desplegar validación con datos sintéticos, comprobar migración, salud, carga y restauración, y promover los mismos artefactos a producción tras la aprobación.
 
 La secuencia para promover los artefactos revisados y probar la primera versión se registra en la [guía de producción](PRODUCCION.md).
+
+Para evaluar un primer despliegue sin Fargate ni balanceador, se preparó una [configuración de servidor Linux](servidor/README.md) con EC2 y RDS privado para los datos en México Central. La región y el costo siguen por aprobar.
