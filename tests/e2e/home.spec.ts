@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+test("la API comprueba PostgreSQL y la web refleja la conexión", async ({ page, request }) => {
+  const apiUrl = `http://127.0.0.1:${process.env.API_PORT ?? "3001"}`;
+  const health = await request.get(`${apiUrl}/api/v1/health`);
+  expect(health.status()).toBe(200);
+  expect(health.headers()["cache-control"]).toBe("no-store");
+  expect(await health.json()).toEqual({ status: "ok" });
+
+  const swagger = await request.get(`${apiUrl}/docs-json`);
+  expect(swagger.status()).toBe(200);
+  const spec = await swagger.json();
+  expect(spec.paths["/api/v1/health"].get.responses).toHaveProperty("503");
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "CRM Legal R360" })).toBeVisible();
+  await expect(page.getByText("API conectada", { exact: true })).toBeVisible();
+});
+
+test("valida una captura sintética de Gestoría sin guardar datos", async ({ page }) => {
+  await page.goto("/gestoria");
+  await page.getByLabel("Nombre del cliente").fill("Persona ficticia");
+  await page.getByLabel("Teléfono de quien reporta").fill("0000000001");
+  await page.getByLabel("Correo electrónico").fill("reportante@example.test");
+  await page.getByLabel("Tipo de pago de derechos").selectOption("fondo");
+  await page.getByLabel("Serie o VIN").fill("VIN-FICTICIO");
+  await page.getByLabel("Año del vehículo").fill("2020");
+  await page.getByLabel("Entidad", { exact: true }).selectOption("CDMX");
+  await page.getByRole("button", { name: "Validar captura" }).click();
+  await expect(page.getByRole("status")).toHaveText("Selecciona entre uno y seis trámites.");
+  await page.getByLabel("Cambio de propietario").check();
+  await page.getByRole("button", { name: "Validar captura" }).click();
+  await expect(page.getByRole("status")).toHaveText("Captura válida. Los datos no se guardaron.");
+});
+
+test("publica el manifiesto de instalación y sus iconos", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/apple-touch-icon.png");
+
+  const response = await request.get("/manifest.webmanifest");
+  expect(response.ok()).toBe(true);
+  const manifest = await response.json();
+  expect(manifest).toMatchObject({ name: "CRM Legal R360", start_url: "/", scope: "/", display: "standalone" });
+  expect(manifest.icons).toEqual(expect.arrayContaining([
+    expect.objectContaining({ sizes: "192x192" }),
+    expect.objectContaining({ sizes: "512x512", purpose: "maskable" }),
+  ]));
+  for (const icon of [...manifest.icons, { src: "/icons/apple-touch-icon.png" }]) {
+    const asset = await request.get(icon.src);
+    expect(asset.ok()).toBe(true);
+    expect(asset.headers()["content-type"]).toContain("image/png");
+  }
+});

@@ -1,0 +1,101 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  cases     Case[]
+  memberships TenantMembership[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("tenants")
+}
+
+enum CaseService {
+  VEHICLE_MANAGEMENT
+}
+
+model Case {
+  tenantId  String      @map("tenant_id") @db.Uuid
+  id        String      @default(uuid()) @db.Uuid
+  service   CaseService
+  vehicleManagementCapture VehicleManagementCapture?
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, id])
+  @@map("cases")
+}
+
+model VehicleManagementCapture {
+  tenantId      String   @map("tenant_id") @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  clientName    String   @map("client_name")
+  reporterPhone String   @map("reporter_phone")
+  reporterName  String?  @map("reporter_name")
+  reporterEmail String?  @map("reporter_email")
+  paymentSource String?  @map("payment_source")
+  notes         String?
+  vin           String
+  plate         String?
+  vehicleBrand  String?  @map("vehicle_brand")
+  vehicleModel  String?  @map("vehicle_model")
+  vehicleYear   String?  @map("vehicle_year")
+  ownerName     String?  @map("owner_name")
+  entity        String
+  procedures    String[]
+  revision      Int      @default(0)
+  ownerIssuer   String?  @map("owner_issuer")
+  ownerSubject  String?  @map("owner_subject")
+  assignmentEvents VehicleCaptureAssignmentEvent[]
+  creationFingerprint String? @map("creation_fingerprint")
+  case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([tenantId, caseId])
+  @@map("vehicle_management_captures")
+}
+
+enum TenantPermission {
+  VEHICLE_CAPTURE_CREATE
+  VEHICLE_CAPTURE_READ
+  VEHICLE_CAPTURE_EDIT
+}
+
+model TenantMembership {
+  tenantId    String             @map("tenant_id") @db.Uuid
+  issuer      String
+  subject     String
+  active      Boolean            @default(true)
+  permissions TenantPermission[] @default([])
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, issuer, subject])
+  @@map("tenant_memberships")
+}
+
+enum VehicleCaptureAssignmentAction {
+  CLAIMED
+  RELEASED
+}
+
+model VehicleCaptureAssignmentEvent {
+  id            BigInt   @id @default(autoincrement())
+  tenantId      String   @map("tenant_id") @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  actorIssuer   String   @map("actor_issuer")
+  actorSubject  String   @map("actor_subject")
+  action        VehicleCaptureAssignmentAction
+  reason        String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  capture       VehicleManagementCapture @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@index([tenantId, caseId, id])
+  @@map("vehicle_capture_assignment_events")
+}

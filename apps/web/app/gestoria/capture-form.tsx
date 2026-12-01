@@ -1,0 +1,151 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import {
+  type VehicleManagementCapture,
+  vehicleManagementCaptureSchema,
+  vehicleManagementEntities,
+  vehicleManagementPaymentSources,
+  vehicleProcedureTypes,
+} from "@r360/shared";
+
+const inputStyle = "mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-teal-700";
+
+export interface StoredCapture {
+  caseId: string;
+  revision: number;
+  clientName: string;
+  reporterPhone: string;
+  reporterName: string | null;
+  reporterEmail: string | null;
+  paymentSource: string | null;
+  notes: string | null;
+  vin: string;
+  plate: string | null;
+  vehicleBrand: string | null;
+  vehicleModel: string | null;
+  vehicleYear: string | null;
+  ownerName: string | null;
+  entity: string;
+  procedures: string[];
+}
+
+interface Props {
+  initial?: StoredCapture;
+  disabled?: boolean;
+  onSave?: (capture: VehicleManagementCapture, requestId: string) => Promise<string>;
+}
+
+export function CaptureForm({ initial, disabled, onSave }: Props) {
+  const [message, setMessage] = useState<{ valid: boolean; text: string }>();
+
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
+  const requestId = useRef<string | undefined>(undefined);
+
+  async function validate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disabled || saving.current) return;
+    const values = new FormData(event.currentTarget);
+    const result = vehicleManagementCaptureSchema.safeParse({
+      clientName: values.get("clientName"),
+      reporterPhone: values.get("reporterPhone"),
+      reporterName: values.get("reporterName"),
+      reporterEmail: values.get("reporterEmail"),
+      paymentSource: values.get("paymentSource") || undefined,
+      notes: values.get("notes"),
+      vehicle: {
+        vin: values.get("vin"),
+        plate: values.get("plate"),
+        brand: values.get("vehicleBrand"),
+        model: values.get("vehicleModel"),
+        year: values.get("vehicleYear"),
+        ownerName: values.get("ownerName"),
+      },
+      entity: values.get("entity"),
+      procedures: values.getAll("procedures"),
+    });
+    const labels = {
+      clientName: "Revisa el nombre del cliente.",
+      reporterPhone: "Escribe un teléfono de 10 dígitos.",
+      reporterName: "Revisa el nombre de quien reporta.",
+      reporterEmail: "Revisa el correo de quien reporta.",
+      paymentSource: "Selecciona un tipo de pago del catálogo.",
+      notes: "Revisa las observaciones.",
+      vehicle: "Revisa el VIN y los datos del vehículo.",
+      entity: "Selecciona una entidad.",
+      procedures: "Selecciona entre uno y seis trámites.",
+    };
+    if (!result.success) {
+      const issues = new Set(result.error.issues.map(({ path }) => labels[path[0] as keyof typeof labels]));
+      setMessage({ valid: false, text: [...issues].join(" ") });
+      return;
+    }
+    if (!onSave) {
+      setMessage({ valid: true, text: "Captura válida. Los datos no se guardaron." });
+      return;
+    }
+
+    requestId.current ??= crypto.randomUUID();
+    saving.current = true;
+    setPending(true);
+    setMessage(undefined);
+    try {
+      const text = await onSave(result.data, requestId.current);
+      setMessage({ valid: true, text });
+    } catch (error) {
+      setMessage({ valid: false, text: error instanceof Error ? error.message : "No se pudo guardar la captura." });
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <form method="dialog" className="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8" onSubmit={validate} onChange={() => setMessage(undefined)}>
+      <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
+        <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
+        <label>Persona que reporta<input className={inputStyle} name="reporterName" defaultValue={initial?.reporterName ?? ""} maxLength={250} /></label>
+        <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" required /></label>
+        <label>Correo electrónico<input className={inputStyle} name="reporterEmail" defaultValue={initial?.reporterEmail ?? ""} type="email" maxLength={254} /></label>
+        <div>
+          <label htmlFor="capture-payment-source">Tipo de pago de derechos</label>
+          <select className={inputStyle} id="capture-payment-source" name="paymentSource" defaultValue={initial?.paymentSource ?? ""}>
+            <option value="">Sin especificar</option>
+            {vehicleManagementPaymentSources.map((source) => <option key={source}>{source}</option>)}
+          </select>
+        </div>
+        <label className="sm:col-span-2">Observaciones<textarea className={inputStyle} name="notes" defaultValue={initial?.notes ?? ""} maxLength={4000} rows={3} /></label>
+      </fieldset>
+      <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-lg font-semibold">Vehículo</legend>
+        <label>Serie o VIN<input className={inputStyle} name="vin" defaultValue={initial?.vin} required /></label>
+        <label>Placa (opcional)<input className={inputStyle} name="plate" defaultValue={initial?.plate ?? ""} /></label>
+        <label>Marca<input className={inputStyle} name="vehicleBrand" defaultValue={initial?.vehicleBrand ?? ""} maxLength={120} /></label>
+        <label>Modelo<input className={inputStyle} name="vehicleModel" defaultValue={initial?.vehicleModel ?? ""} maxLength={120} /></label>
+        <label>Año del vehículo<input className={inputStyle} name="vehicleYear" defaultValue={initial?.vehicleYear ?? ""} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} /></label>
+        <label>Nombre del propietario<input className={inputStyle} name="ownerName" defaultValue={initial?.ownerName ?? ""} maxLength={250} /></label>
+      </fieldset>
+      <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 text-lg font-semibold">Trámites solicitados</legend>
+        <div>
+          <label htmlFor="capture-entity">Entidad</label>
+          <select className={inputStyle} id="capture-entity" name="entity" defaultValue={initial?.entity ?? ""} required>
+            <option value="" disabled>Selecciona una entidad</option>
+            {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
+          </select>
+        </div>
+        <p className="text-sm text-slate-700 sm:col-span-2">Selecciona entre uno y seis.</p>
+        {vehicleProcedureTypes.map((procedure) => (
+          <label key={procedure} className="flex items-start gap-3">
+            <input type="checkbox" name="procedures" value={procedure} defaultChecked={initial?.procedures.includes(procedure)} className="mt-1 size-4 shrink-0 accent-teal-700" />
+            <span>{procedure}</span>
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" disabled={disabled || pending} className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{pending ? "Guardando…" : initial ? "Guardar corrección" : onSave ? "Guardar captura" : "Validar captura"}</button>
+      <p role="status" className={message?.valid ? "text-teal-800" : "text-red-800"}>{message?.text}</p>
+    </form>
+  );
+}

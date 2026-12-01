@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: r360
+          POSTGRES_USER: r360
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U r360 -d r360"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://r360:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:5432/r360
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Apply migrations with the release image
+        run: |
+          docker build --target migrate -f infra/Dockerfile -t r360-migrate:validation .
+          docker run --rm --network host -e DATABASE_URL r360-migrate:validation
+          docker run --rm --network host -e DATABASE_URL r360-migrate:validation
+      - run: pnpm db:status
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:integration
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - name: Build and verify release images
+        run: |
+          docker build --target api -f infra/Dockerfile -t r360-api:validation .
+          docker build --target web -f infra/Dockerfile -t r360-web:validation .
+          bash infra/check-images.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
