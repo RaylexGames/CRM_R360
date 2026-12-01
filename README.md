@@ -69,3 +69,7 @@ Playwright inicia la API y la web compiladas. En Linux, si faltan bibliotecas de
 ### Revisar captura de Gestoría
 
 Define `R360_CAPTURE_REVIEW=true` en `apps/web/.env.local` y reinicia la web. En `/gestoria` puedes validar la captura de persona física con datos ficticios. La prueba de integración comprueba el guardado interno en PostgreSQL. [Primera publicación y accesos requeridos](infra/VALIDACION.md)
+
+### API protegida de Gestoría
+
+Las rutas usan la base `/api/v1/cuentas/{tenantId}/gestoria/capturas` y requieren un token de acceso. `POST` recibe la captura y un UUID en `Idempotency-Key`. Conserva esa clave para reintentar el alta. `GET /{caseId}` consulta la captura y `PATCH /{caseId}` recibe `{ revision, capture }` para corregirla. Si la revisión quedó desactualizada, la API devuelve 409. Los ejemplos de variables están en `.env.example`. [Configuración y alcance de seguridad](docs/SECURITY.md)

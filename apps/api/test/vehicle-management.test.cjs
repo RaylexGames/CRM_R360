@@ -127,3 +127,128 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   await assert.rejects(() => access.findCapture(reviewer, ownerId, created.id), denied);
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
 });
+
+test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t) => {
+  const { exportJWK, generateKeyPair, SignJWT } = require("jose");
+  const issuer = "https://auth.example.test";
+  const audience = "https://api.example.test";
+  const jwks = issuer + "/jwks";
+  const config = { OIDC_ISSUER: issuer, OIDC_JWKS_URL: jwks, OIDC_API_AUDIENCE: audience };
+  const previous = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, config);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const { privateKey, publicKey } = await generateKeyPair("RS256");
+  const publicJwk = { ...await exportJWK(publicKey), kid: "test-1", alg: "RS256", use: "sig" };
+  const httpFetch = globalThis.fetch;
+  const jwksFetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url) === jwks) return Response.json({ keys: [publicJwk] });
+    return httpFetch(url, options);
+  });
+
+  const app = await NestFactory.create(AppModule, { logger: false });
+  app.setGlobalPrefix("api/v1");
+  const database = app.get(DatabaseService).client;
+  const tenantId = randomUUID();
+  const otherId = randomUUID();
+  const caseId = randomUUID();
+  const gestora = "gestora-prueba";
+  const revisora = "revisora-prueba";
+  t.after(async () => {
+    try {
+      await database.tenantMembership.deleteMany({ where: { tenantId } });
+      await database.vehicleManagementCapture.deleteMany({ where: { tenantId } });
+      await database.case.deleteMany({ where: { tenantId } });
+      await database.tenant.deleteMany({ where: { id: { in: [tenantId, otherId] } } });
+    } finally {
+      await app.close();
+    }
+  });
+
+  await database.tenant.createMany({ data: [tenantId, otherId].map((id) => ({ id, slug: `test-${id}` })) });
+  await database.tenantMembership.createMany({ data: [
+    { tenantId, issuer, subject: gestora, permissions: ["VEHICLE_CAPTURE_CREATE", "VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT"] },
+    { tenantId, issuer, subject: revisora, permissions: ["VEHICLE_CAPTURE_READ"] },
+  ] });
+  await app.listen(0, "127.0.0.1");
+  const baseUrl = await app.getUrl();
+  const route = `/api/v1/cuentas/${tenantId}/gestoria/capturas`;
+  const capture = {
+    clientName: "Persona ficticia",
+    reporterPhone: "0000000001",
+    vehicle: { vin: "VIN-FICTICIO" },
+    entity: "CDMX",
+    procedures: ["Cambio de propietario"],
+  };
+
+  const sign = (subject, options = {}) => new SignJWT({})
+    .setProtectedHeader({ alg: "RS256", kid: publicJwk.kid, typ: options.typ ?? "at+jwt" })
+    .setIssuer(options.issuer ?? issuer)
+    .setAudience(options.audience ?? audience)
+    .setSubject(subject)
+    .setIssuedAt()
+    .setExpirationTime(options.expiration ?? "5m")
+    .sign(options.signer ?? privateKey);
+
+  const token = await sign(gestora);
+  const reviewToken = await sign(revisora);
+  const request = (path, { method = "GET", bearer, body, key } = {}) => httpFetch(baseUrl + path, {
+    method,
+    headers: {
+      ...(bearer ? { Authorization: "Bearer " + bearer } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(key ? { "Idempotency-Key": key } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const getStatus = async (path, options) => {
+    const response = await request(path, options);
+    await response.body?.cancel();
+    return response.status;
+  };
+
+  const unauthorizedTokens = [
+    undefined,
+    await sign(gestora, { issuer: "https://other.example.test" }),
+    await sign(gestora, { audience: "https://wrong.example.test" }),
+    await sign(gestora, { expiration: Math.floor(Date.now() / 1000) - 60 }),
+    await sign(gestora, { typ: "JWT" }),
+    await sign(gestora, { signer: (await generateKeyPair("RS256")).privateKey }),
+  ];
+  for (const bearer of unauthorizedTokens) {
+    assert.equal(await getStatus(route + "/" + caseId, { bearer }), 401);
+  }
+  assert.ok(jwksFetch.mock.calls.length > 0);
+  assert.equal(await getStatus(route, { method: "POST", bearer: token, body: capture }), 400);
+  assert.equal(await getStatus(route, { method: "POST", bearer: reviewToken, body: capture, key: caseId }), 403);
+
+  const created = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
+  assert.equal(created.status, 201);
+  assert.equal(created.headers.get("cache-control"), "no-store");
+  const initial = await created.json();
+  assert.equal(initial.caseId, caseId);
+  assert.equal(initial.revision, 0);
+  assert.equal(Object.hasOwn(initial, "creationFingerprint"), false);
+  assert.equal(await getStatus(route.replace(tenantId, otherId) + "/" + caseId, { bearer: token }), 403);
+  assert.equal(await getStatus(route + "/" + randomUUID(), { bearer: reviewToken }), 404);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 200);
+
+  const correction = { revision: 0, capture: { ...capture, clientName: "Nombre ficticio corregido" } };
+  assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: reviewToken, body: correction }), 403);
+  const updated = await request(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction });
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).revision, 1);
+  assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction }), 409);
+  const replayed = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
+  assert.equal(replayed.status, 201);
+  assert.deepEqual(await replayed.json(), initial);
+
+  await database.tenantMembership.updateMany({ where: { tenantId, issuer, subject: revisora }, data: { active: false } });
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 403);
+});
