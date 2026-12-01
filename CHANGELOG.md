@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Mes 1 · Toma y devolución de expedientes
+
+- Bandeja común de nuevas capturas por cuenta. Toma exclusiva y devolución con motivo e historial.
+- Acceso al detalle y a la corrección por responsable en la etapa de captura.
+
 ## Mes 1 · Bandeja de Gestoría
 
 - Consulta paginada de expedientes con sesión, permiso de lectura y filtro por cuenta.

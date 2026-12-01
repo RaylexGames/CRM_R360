@@ -88,7 +88,7 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   const authorizedCapture = await access.createCapture(creator, ownerId, randomUUID(), capture);
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
   await assert.rejects(() => access.findCapture(creator, ownerId, authorizedCapture.id), denied);
-  assert.deepEqual(await access.findCapture(reviewer, ownerId, authorizedCapture.id), authorizedCapture.vehicleManagementCapture);
+  assert.equal(await access.findCapture(reviewer, ownerId, authorizedCapture.id), null);
   await assert.rejects(() => access.createCapture(reviewer, ownerId, randomUUID(), capture), denied);
   await assert.rejects(() => access.findCapture(reviewer, otherId, requestId), denied);
   await assert.rejects(
@@ -109,15 +109,17 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
     where: { tenantId_caseId: { tenantId: ownerId, caseId: authorizedCapture.id } },
     data: { creationFingerprint: null },
   });
+  const assigned = await access.claimCapture(gestorIdentity, ownerId, authorizedCapture.id, 0);
+  assert.equal(assigned.revision, 1);
   const corrections = await Promise.allSettled([
-    access.correctCapture(gestorIdentity, ownerId, authorizedCapture.id, 0, correction),
-    access.correctCapture(gestorIdentity, ownerId, authorizedCapture.id, 0, { ...correction, clientName: "Otra corrección" }),
+    access.correctCapture(gestorIdentity, ownerId, authorizedCapture.id, assigned.revision, correction),
+    access.correctCapture(gestorIdentity, ownerId, authorizedCapture.id, assigned.revision, { ...correction, clientName: "Otra corrección" }),
   ]);
   const [saved] = corrections.filter((outcome) => outcome.status === "fulfilled");
   const [rejected] = corrections.filter((outcome) => outcome.status === "rejected");
   assert.equal(corrections.filter((outcome) => outcome.status === "fulfilled").length, 1);
   assert.equal(rejected.reason.getStatus(), 409);
-  assert.equal(saved.value.revision, 1);
+  assert.equal(saved.value.revision, 2);
   assert.equal(Object.hasOwn(saved.value, "creationFingerprint"), false);
   assert.deepEqual(await access.findCapture(gestorIdentity, ownerId, authorizedCapture.id), saved.value);
   assert.deepEqual(await access.createCapture(creator, ownerId, authorizedCapture.id, capture), authorizedCapture);
@@ -159,6 +161,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const caseId = randomUUID();
   const gestora = "gestora-prueba";
   const revisora = "revisora-prueba";
+  const segundoGestor = "segundo-gestor-prueba";
   t.after(async () => {
     try {
       await database.tenantMembership.deleteMany({ where: { tenantId } });
@@ -174,6 +177,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   await database.tenantMembership.createMany({ data: [
     { tenantId, issuer, subject: gestora, permissions: ["VEHICLE_CAPTURE_CREATE", "VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT"] },
     { tenantId, issuer, subject: revisora, permissions: ["VEHICLE_CAPTURE_READ"] },
+    { tenantId, issuer, subject: segundoGestor, permissions: ["VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT"] },
   ] });
   await app.listen(0, "127.0.0.1");
   const baseUrl = await app.getUrl();
@@ -201,6 +205,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
 
   const token = await sign(gestora);
   const reviewToken = await sign(revisora);
+  const secondToken = await sign(segundoGestor);
   const request = (path, { method = "GET", bearer, body, key } = {}) => httpFetch(baseUrl + path, {
     method,
     headers: {
@@ -245,7 +250,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(Object.hasOwn(initial, "creationFingerprint"), false);
   assert.equal(await getStatus(route.replace(tenantId, otherId) + "/" + caseId, { bearer: token }), 403);
   assert.equal(await getStatus(route + "/" + randomUUID(), { bearer: reviewToken }), 404);
-  assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 200);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 404);
 
   const secondId = randomUUID();
   const multipleProcedures = [...capture.procedures, "Pago de tenencia"];
@@ -265,26 +270,44 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route), 401);
   assert.equal(await getStatus(route.replace(tenantId, otherId), { bearer: reviewToken }), 403);
   assert.equal(await getStatus(route + "?after=invalido", { bearer: reviewToken }), 400);
-  const list = await request(route, { bearer: reviewToken });
+  const reviewerList = await request(route, { bearer: reviewToken });
+  assert.deepEqual(await reviewerList.json(), { items: [], nextCursor: null });
+  const list = await request(route, { bearer: token });
   assert.equal(list.status, 200);
   assert.equal(list.headers.get("cache-control"), "no-store");
   const firstPage = await list.json();
   assert.equal(firstPage.items.length, 20);
   assert.equal(firstPage.nextCursor, firstPage.items.at(-1).caseId);
-  assert.deepEqual(Object.keys(firstPage.items[0]).sort(), ["caseId", "clientName", "createdAt", "entity", "procedures"]);
-  const next = await request(route + "?after=" + firstPage.nextCursor, { bearer: reviewToken });
+  assert.deepEqual(Object.keys(firstPage.items[0]).sort(), ["caseId", "clientName", "createdAt", "entity", "procedures", "revision"]);
+  const next = await request(route + "?after=" + firstPage.nextCursor, { bearer: token });
   assert.equal(next.status, 200);
   const lastPage = await next.json();
   assert.equal(lastPage.nextCursor, null);
   const listedIds = [...firstPage.items, ...lastPage.items].map((item) => item.caseId);
   assert.deepEqual(listedIds, [caseId, secondId, ...remaining].sort().reverse());
 
-  const correction = { revision: 0, capture: { ...capture, clientName: "Nombre ficticio corregido", procedures: multipleProcedures } };
+  assert.ok([...firstPage.items, ...lastPage.items].every((item) => item.clientName === null));
+
+  const claim = (id, bearer, revision = 0) => request(route + "/" + id + "/tomar", { method: "POST", bearer, body: { revision } });
+  assert.equal(await getStatus(route + "/" + caseId + "/tomar", { method: "POST", bearer: reviewToken, body: { revision: 0 } }), 403);
+  assert.equal(await getStatus(route.replace(tenantId, otherId) + "/" + caseId + "/tomar", { method: "POST", bearer: token, body: { revision: 0 } }), 403);
+  const results = await Promise.all([claim(secondId, token), claim(secondId, secondToken)]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+  for (const result of results) await result.body?.cancel();
+
+  const claimed = await claim(caseId, token);
+  assert.equal(claimed.status, 200);
+  assert.equal((await claimed.json()).revision, 1);
+  const reClaim = await claim(caseId, token);
+  assert.equal((await reClaim.json()).revision, 1);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: secondToken }), 404);
+  const correction = { revision: 1, capture: { ...capture, clientName: "Nombre ficticio corregido", procedures: multipleProcedures } };
+  assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: secondToken, body: correction }), 404);
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: reviewToken, body: correction }), 403);
   const updated = await request(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction });
   assert.equal(updated.status, 200);
   const revised = await updated.json();
-  assert.equal(revised.revision, 1);
+  assert.equal(revised.revision, 2);
   assert.deepEqual(revised.procedures, multipleProcedures);
   assert.equal(revised.notes, capture.notes);
   assert.equal(revised.vehicleBrand, capture.vehicle.brand);
@@ -292,6 +315,32 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const replayed = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
   assert.equal(replayed.status, 201);
   assert.deepEqual(await replayed.json(), initial);
+
+  const release = (bearer, revision, reason) => getStatus(route + "/" + caseId + "/devolver", {
+    method: "POST", bearer, body: { revision, reason },
+  });
+  assert.equal(await release(secondToken, revised.revision, "Motivo ficticio"), 409);
+  assert.equal(await release(token, 1, "Revisión obsoleta"), 409);
+  assert.equal(await release(token, revised.revision, " "), 400);
+  assert.equal(await release(token, revised.revision, "Cambio de turno"), 204);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
+  const staleClaim = await claim(caseId, token);
+  assert.equal(staleClaim.status, 409);
+  await staleClaim.body?.cancel();
+  const transferred = await claim(caseId, secondToken, 3);
+  assert.equal(transferred.status, 200);
+  assert.equal((await transferred.json()).revision, 4);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
+  assert.equal(await getStatus(route + "/" + caseId, { bearer: secondToken }), 200);
+  const log = await database.vehicleCaptureAssignmentEvent.findMany({
+    where: { tenantId, caseId }, orderBy: { id: "asc" },
+    select: { action: true, actorSubject: true, reason: true },
+  });
+  assert.deepEqual(log, [
+    { action: "CLAIMED", actorSubject: gestora, reason: null },
+    { action: "RELEASED", actorSubject: gestora, reason: "Cambio de turno" },
+    { action: "CLAIMED", actorSubject: segundoGestor, reason: null },
+  ]);
 
   await database.tenantMembership.updateMany({ where: { tenantId, issuer, subject: revisora }, data: { active: false } });
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 403);

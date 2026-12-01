@@ -52,6 +52,9 @@ model VehicleManagementCapture {
   entity        String
   procedures    String[]
   revision      Int      @default(0)
+  ownerIssuer   String?  @map("owner_issuer")
+  ownerSubject  String?  @map("owner_subject")
+  assignmentEvents VehicleCaptureAssignmentEvent[]
   creationFingerprint String? @map("creation_fingerprint")
   case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
 
@@ -75,4 +78,24 @@ model TenantMembership {
 
   @@id([tenantId, issuer, subject])
   @@map("tenant_memberships")
+}
+
+enum VehicleCaptureAssignmentAction {
+  CLAIMED
+  RELEASED
+}
+
+model VehicleCaptureAssignmentEvent {
+  id            BigInt   @id @default(autoincrement())
+  tenantId      String   @map("tenant_id") @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  actorIssuer   String   @map("actor_issuer")
+  actorSubject  String   @map("actor_subject")
+  action        VehicleCaptureAssignmentAction
+  reason        String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  capture       VehicleManagementCapture @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@index([tenantId, caseId, id])
+  @@map("vehicle_capture_assignment_events")
 }

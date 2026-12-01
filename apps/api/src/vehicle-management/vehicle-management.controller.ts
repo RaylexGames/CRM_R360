@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   NotFoundException,
   Param,
   Patch,
@@ -20,10 +21,14 @@ import { OidcAccessGuard, type AuthenticatedIdentity } from "../auth/oidc-access
 import { VehicleManagementAccessService } from "./vehicle-management-access.service.js";
 
 const uuid = z.uuid();
+const revision = z.number().int().min(0).max(2_147_483_646);
 const correctionSchema = z.strictObject({
-  revision: z.number().int().min(0).max(2_147_483_646),
+  revision,
   capture: vehicleManagementCaptureSchema,
 });
+
+const claimSchema = z.strictObject({ revision });
+const releaseSchema = z.strictObject({ revision, reason: z.string().trim().min(1).max(500) });
 
 function validated<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
   const result = schema.safeParse(input);
@@ -77,6 +82,36 @@ export class VehicleManagementController {
     const capture = await this.access.findCapture(request.identity, accountId, id);
     if (!capture) throw new NotFoundException("No se encontró la captura en esta cuenta.");
     return capture;
+  }
+
+  @Post(":caseId/tomar")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  claim(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Param("caseId") caseId: string,
+    @Body() input: unknown,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
+    const { revision } = validated(claimSchema, input, "Indica la revisión de la bandeja.");
+    return this.access.claimCapture(request.identity, accountId, id, revision);
+  }
+
+  @Post(":caseId/devolver")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  release(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Param("caseId") caseId: string,
+    @Body() input: unknown,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
+    const { revision, reason } = validated(releaseSchema, input, "Indica la revisión y el motivo de devolución.");
+    return this.access.releaseCapture(request.identity, accountId, id, revision, reason);
   }
 
   @Patch(":caseId")

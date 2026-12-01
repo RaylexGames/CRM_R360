@@ -6,7 +6,14 @@ import { z } from "zod";
 import { DatabaseService } from "../database.module.js";
 import { CaseService } from "../cases/case.service.js";
 
-const captureOmit = { creationFingerprint: true } as const;
+const captureOmit = { creationFingerprint: true, ownerIssuer: true, ownerSubject: true } as const;
+const unassigned = { ownerIssuer: null, ownerSubject: null };
+
+type Actor = { issuer: string; subject: string };
+
+function owner(actor: Actor) {
+  return { ownerIssuer: actor.issuer, ownerSubject: actor.subject };
+}
 
 function parseCapture(input: unknown) {
   const { vehicle, reporterName, reporterEmail, paymentSource, notes, ...capture } = vehicleManagementCaptureSchema.parse(input);
@@ -74,7 +81,7 @@ export class VehicleManagementService {
       // La clave primaria por cuenta arbitra reintentos concurrentes.
       const existing = await client.case.findUnique({
         where: { tenantId_id: { tenantId: accountId, id: caseId }, service },
-        include: { vehicleManagementCapture: true },
+        include: { vehicleManagementCapture: { omit: { ownerIssuer: true, ownerSubject: true } } },
       });
       if (existing?.vehicleManagementCapture) {
         const { creationFingerprint: original, ...capture } = existing.vehicleManagementCapture;
@@ -87,19 +94,19 @@ export class VehicleManagementService {
     }
   }
 
-  async correctCapture(tenantId: string, caseId: string, expectedRevision: number, input: unknown) {
+  async correctCapture(tenantId: string, caseId: string, expectedRevision: number, input: unknown, actor: Actor) {
     const accountId = z.uuid().parse(tenantId);
     const id = z.uuid().parse(caseId);
     const revision = z.number().int().nonnegative().parse(expectedRevision);
     const detail = parseCapture(input);
     const client = this.database.client.vehicleManagementCapture;
     const key = { tenantId_caseId: { tenantId: accountId, caseId: id } };
-    const current = await client.findUnique({ where: key });
+    const current = await client.findUnique({ where: { ...key, ...owner(actor) } });
     if (!current) throw new NotFoundException("No se encontró la captura en esta cuenta.");
 
     try {
       return await client.update({
-        where: { ...key, revision },
+        where: { ...key, ...owner(actor), revision },
         data: {
           ...detail,
           revision: { increment: 1 },
@@ -113,31 +120,75 @@ export class VehicleManagementService {
     }
   }
 
-  async listCaptures(tenantId: string, after?: string): Promise<VehicleManagementCapturePage> {
+  async claimCapture(tenantId: string, caseId: string, revision: number, actor: Actor) {
+    return this.database.client.$transaction(async (client) => {
+      const target = { tenantId, caseId };
+      const changed = await client.vehicleManagementCapture.updateMany({
+        where: { ...target, ...unassigned, revision },
+        data: { ...owner(actor), revision: { increment: 1 } },
+      });
+      if (changed.count) {
+        await client.vehicleCaptureAssignmentEvent.create({
+          data: { ...target, actorIssuer: actor.issuer, actorSubject: actor.subject, action: "CLAIMED" },
+        });
+      }
+      const capture = await client.vehicleManagementCapture.findFirst({
+        where: { ...target, ...owner(actor) },
+        omit: captureOmit,
+      });
+      if (!capture) throw new ConflictException("El expediente ya no está disponible en la bandeja común.");
+      return capture;
+    });
+  }
+
+  async releaseCapture(tenantId: string, caseId: string, revision: number, reason: string, actor: Actor) {
+    await this.database.client.$transaction(async (client) => {
+      const target = { tenantId, caseId };
+      const changed = await client.vehicleManagementCapture.updateMany({
+        where: { ...target, ...owner(actor), revision },
+        data: { ...unassigned, revision: { increment: 1 } },
+      });
+      if (!changed.count) throw new ConflictException("El expediente cambió o ya no está a tu cargo.");
+      await client.vehicleCaptureAssignmentEvent.create({
+        data: { ...target, actorIssuer: actor.issuer, actorSubject: actor.subject, action: "RELEASED", reason },
+      });
+    });
+  }
+
+  async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string): Promise<VehicleManagementCapturePage> {
     const pageSize = 20;
     const rows = await this.database.client.case.findMany({
-      where: { tenantId, service: CaseServiceKind.VEHICLE_MANAGEMENT, vehicleManagementCapture: { isNot: null } },
+      where: {
+        tenantId,
+        service: CaseServiceKind.VEHICLE_MANAGEMENT,
+        vehicleManagementCapture: { is: { OR: includePool ? [owner(actor), unassigned] : [owner(actor)] } },
+      },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(after ? { cursor: { tenantId_id: { tenantId, id: after } }, skip: 1 } : {}),
       take: pageSize + 1,
       select: {
         id: true,
         createdAt: true,
-        vehicleManagementCapture: { select: { clientName: true, entity: true, procedures: true } },
+        vehicleManagementCapture: { select: { clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true } },
       },
     });
     const page = rows.slice(0, pageSize);
     return {
-      items: page.flatMap(({ id, createdAt, vehicleManagementCapture }) =>
-        vehicleManagementCapture ? [{ caseId: id, createdAt: createdAt.toISOString(), ...vehicleManagementCapture }] : [],
-      ),
+      items: page.flatMap(({ id, createdAt, vehicleManagementCapture: capture }) => capture ? [{
+        caseId: id,
+        createdAt: createdAt.toISOString(),
+        clientName: capture.ownerIssuer === null ? null : capture.clientName,
+        entity: capture.entity,
+        procedures: capture.procedures,
+        revision: capture.revision,
+      }] : []),
       nextCursor: rows.length > pageSize ? page[pageSize - 1].id : null,
     };
   }
 
-  findCapture(tenantId: string, caseId: string) {
+  findCapture(tenantId: string, caseId: string, actor?: Actor) {
     return this.database.client.vehicleManagementCapture.findUnique({
-      where: { tenantId_caseId: { tenantId, caseId } },
+      where: { tenantId_caseId: { tenantId, caseId }, ...(actor ? owner(actor) : {}) },
       omit: captureOmit,
     });
   }
