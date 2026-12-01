@@ -18,7 +18,7 @@ Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación descr
 | GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | Pendiente. |
 | GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | Catálogo de 10 estados implementado. Transiciones e historial pendientes. |
 | GV-06 | A51:C58 | Registrar costos gubernamentales, honorarios, anticipos, saldo, método, fecha y factura. | Pendiente de reglas de cálculo, captura y permisos. |
-| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | Base de expedientes con clave por cuenta y prueba de lectura cruzada. Identidad, permisos y API pendientes. |
+| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | Membresías y permisos internos de alta y consulta por cuenta probados. Falta validar el alcance por perfil y expediente, y conectar identidad y API. [Matriz](ACCESS-MATRIX.md) |
 
 ## Índice de las demás hojas
 
