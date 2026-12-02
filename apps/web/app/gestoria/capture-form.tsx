@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import {
+  type VehicleDocumentReceipt,
   type VehicleManagementCapture,
   vehicleManagementCaptureSchema,
   vehicleManagementEntities,
@@ -13,6 +14,9 @@ const inputStyle = "mt-1 w-full rounded-lg border border-slate-400 bg-white px-3
 
 export interface StoredCapture {
   caseId: string;
+  folio?: string;
+  documents?: VehicleDocumentReceipt[];
+  documentsUpdatedAt?: string | null;
   revision: number;
   clientName: string;
   reporterPhone: string;
@@ -33,10 +37,12 @@ export interface StoredCapture {
 interface Props {
   initial?: StoredCapture;
   disabled?: boolean;
+  compact?: boolean;
   onSave?: (capture: VehicleManagementCapture, requestId: string) => Promise<string>;
 }
 
-export function CaptureForm({ initial, disabled, onSave }: Props) {
+export function CaptureForm({ initial, disabled, compact, onSave }: Props) {
+  const id = useId();
   const [message, setMessage] = useState<{ valid: boolean; text: string }>();
 
   const [pending, setPending] = useState(false);
@@ -101,37 +107,62 @@ export function CaptureForm({ initial, disabled, onSave }: Props) {
     }
   }
 
+  const extraFields = (
+    <>
+      <label>Persona que reporta<input className={inputStyle} name="reporterName" defaultValue={initial?.reporterName ?? ""} maxLength={250} /></label>
+      <label>Correo electrónico<input className={inputStyle} name="reporterEmail" defaultValue={initial?.reporterEmail ?? ""} type="email" maxLength={254} /></label>
+      <div>
+        <label htmlFor={`${id}-payment-source`}>Tipo de pago de derechos</label>
+        <select className={inputStyle} id={`${id}-payment-source`} name="paymentSource" defaultValue={initial?.paymentSource ?? ""}>
+          <option value="">Sin especificar</option>
+          {vehicleManagementPaymentSources.map((source) => <option key={source}>{source}</option>)}
+        </select>
+      </div>
+      <label className="sm:col-span-2">Observaciones<textarea className={inputStyle} name="notes" defaultValue={initial?.notes ?? ""} maxLength={4000} rows={3} /></label>
+    </>
+  );
+  const vehicleFields = (
+    <>
+      <label>Marca<input className={inputStyle} name="vehicleBrand" defaultValue={initial?.vehicleBrand ?? ""} maxLength={120} /></label>
+      <label>Modelo<input className={inputStyle} name="vehicleModel" defaultValue={initial?.vehicleModel ?? ""} maxLength={120} /></label>
+      <label>Año del vehículo<input className={inputStyle} name="vehicleYear" defaultValue={initial?.vehicleYear ?? ""} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} /></label>
+      <label>Nombre del propietario<input className={inputStyle} name="ownerName" defaultValue={initial?.ownerName ?? ""} maxLength={250} /></label>
+    </>
+  );
+
   return (
-    <form method="dialog" className="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8" onSubmit={validate} onChange={() => setMessage(undefined)}>
+    <form method="dialog" className="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8"
+      onSubmit={validate} onChange={() => setMessage(undefined)} onInvalidCapture={(event) => {
+        const options = event.target instanceof Element ? event.target.closest("details") : null;
+        if (options instanceof HTMLDetailsElement) options.open = true;
+      }}>
       <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
         <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
-        <label>Persona que reporta<input className={inputStyle} name="reporterName" defaultValue={initial?.reporterName ?? ""} maxLength={250} /></label>
         <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" required /></label>
-        <label>Correo electrónico<input className={inputStyle} name="reporterEmail" defaultValue={initial?.reporterEmail ?? ""} type="email" maxLength={254} /></label>
-        <div>
-          <label htmlFor="capture-payment-source">Tipo de pago de derechos</label>
-          <select className={inputStyle} id="capture-payment-source" name="paymentSource" defaultValue={initial?.paymentSource ?? ""}>
-            <option value="">Sin especificar</option>
-            {vehicleManagementPaymentSources.map((source) => <option key={source}>{source}</option>)}
-          </select>
-        </div>
-        <label className="sm:col-span-2">Observaciones<textarea className={inputStyle} name="notes" defaultValue={initial?.notes ?? ""} maxLength={4000} rows={3} /></label>
+        {compact ? (
+          <details className="sm:col-span-2">
+            <summary className="cursor-pointer font-semibold text-teal-900">Contacto adicional, pago y observaciones</summary>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">{extraFields}</div>
+          </details>
+        ) : extraFields}
       </fieldset>
       <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">Vehículo</legend>
         <label>Serie o VIN<input className={inputStyle} name="vin" defaultValue={initial?.vin} required /></label>
         <label>Placa (opcional)<input className={inputStyle} name="plate" defaultValue={initial?.plate ?? ""} /></label>
-        <label>Marca<input className={inputStyle} name="vehicleBrand" defaultValue={initial?.vehicleBrand ?? ""} maxLength={120} /></label>
-        <label>Modelo<input className={inputStyle} name="vehicleModel" defaultValue={initial?.vehicleModel ?? ""} maxLength={120} /></label>
-        <label>Año del vehículo<input className={inputStyle} name="vehicleYear" defaultValue={initial?.vehicleYear ?? ""} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} /></label>
-        <label>Nombre del propietario<input className={inputStyle} name="ownerName" defaultValue={initial?.ownerName ?? ""} maxLength={250} /></label>
+        {compact ? (
+          <details className="sm:col-span-2">
+            <summary className="cursor-pointer font-semibold text-teal-900">Marca, modelo, año y propietario</summary>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">{vehicleFields}</div>
+          </details>
+        ) : vehicleFields}
       </fieldset>
       <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-lg font-semibold">Trámites solicitados</legend>
         <div>
-          <label htmlFor="capture-entity">Entidad</label>
-          <select className={inputStyle} id="capture-entity" name="entity" defaultValue={initial?.entity ?? ""} required>
+          <label htmlFor={`${id}-entity`}>Entidad</label>
+          <select className={inputStyle} id={`${id}-entity`} name="entity" defaultValue={initial?.entity ?? ""} required>
             <option value="" disabled>Selecciona una entidad</option>
             {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
           </select>

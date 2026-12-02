@@ -6,7 +6,7 @@ import {
   type VehicleManagementAssignmentHistory,
 } from "@r360/shared";
 
-const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
+const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
 
 export function AssignmentHistory({ resource, caseId }: { resource: string; caseId: string }) {
   const [events, setEvents] = useState<VehicleManagementAssignmentHistory>();

@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Mes 1 · Operación diaria de Gestoría
+
+- Alta rápida con datos opcionales desplegables y folio automático por cuenta y año. Búsqueda por folio y filtros para expedientes propios y disponibles.
+- Ficha con corrección, recepción de los nueve documentos del Excel e historial de toma y devolución.
+- Matriz de campos por etapa con referencias de la hoja GESTORIA y prueba de aceptación operativa.
+
 ## Mes 1 · Preparación de servidor
 
 - Configuración de Docker Compose para un servidor con HTTPS y PostgreSQL externo.

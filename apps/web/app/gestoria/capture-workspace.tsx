@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { VehicleManagementCapture } from "@r360/shared";
-import { z } from "zod";
-import { CaptureForm, type StoredCapture } from "./capture-form";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { VehicleDocumentReceipt, VehicleManagementCapture } from "@r360/shared";
 import { AssignmentHistory } from "./assignment-history";
+import { CaptureForm, type StoredCapture } from "./capture-form";
 import { CaptureList } from "./capture-list";
+import { DocumentChecklist } from "./document-checklist";
 
 const resource = "/api/gestoria/capturas";
 const statusMessages: Record<number, string> = {
@@ -13,8 +13,14 @@ const statusMessages: Record<number, string> = {
   401: "Tu sesión venció. Vuelve a iniciar sesión.",
   403: "Tu cuenta no tiene permiso para esta operación.",
   404: "No se encontró la captura.",
-  409: "La captura cambió o la clave ya se usó con otros datos. Consulta el expediente antes de seguir.",
+  409: "La captura cambió o la clave ya se usó con otros datos. Vuelve a abrir el expediente antes de seguir.",
 };
+const secondaryButton = "rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900 disabled:opacity-60";
+const detailTabs = [
+  { key: "datos", label: "Datos del expediente" },
+  { key: "documentos", label: "Documentos" },
+  { key: "historial", label: "Asignación e historial" },
+] as const;
 
 async function captureRequest(path: string, init?: RequestInit): Promise<StoredCapture> {
   const response = await fetch(path, { ...init, cache: "no-store" });
@@ -23,57 +29,85 @@ async function captureRequest(path: string, init?: RequestInit): Promise<StoredC
 }
 
 export function CaptureWorkspace() {
+  const [view, setView] = useState<"lista" | "nueva" | "detalle">("lista");
+  const [detail, setDetail] = useState<(typeof detailTabs)[number]["key"]>("datos");
   const [record, setRecord] = useState<StoredCapture>();
-  const [created, setCreated] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [failure, setFailure] = useState<string>();
   const [isLoading, setLoading] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [listVersion, setListVersion] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const busy = isLoading || isSaving;
 
-  async function lookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isSaving || isLoading) return;
-    const id = z.uuid().safeParse(new FormData(event.currentTarget).get("caseId"));
-    if (id.success) await openCapture(id.data);
-    else setMessage("Escribe un identificador de expediente válido.");
+  useEffect(() => {
+    heading.current?.focus();
+  }, [view]);
+
+  function changeView(target: "lista" | "nueva") {
+    setMessage(undefined);
+    setFailure(undefined);
+    setView(target);
+    setRecord(undefined);
   }
 
   async function openCapture(id: string, claimRevision?: number) {
     const claim = claimRevision !== undefined;
-    if (isSaving || isLoading) return;
+    if (busy) return;
     setLoading(true);
     setMessage(undefined);
+    setFailure(undefined);
     try {
       const path = `${resource}/${id}`;
       setRecord(await captureRequest(path + (claim ? "/tomar" : ""), claim ? {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: claimRevision }),
       } : undefined));
-      setCreated(undefined);
+      setDetail("datos");
+      setView("detalle");
+      if (claim) setMessage("El expediente quedó a tu cargo.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo consultar.");
+      setFailure(error instanceof Error ? error.message : "No se pudo consultar.");
     } finally {
       if (claim) setListVersion((version) => version + 1);
       setLoading(false);
     }
   }
 
-  async function save(capture: VehicleManagementCapture, requestId: string) {
+  async function save(capture: VehicleManagementCapture, requestId: string, current?: StoredCapture) {
     setSaving(true);
+    setMessage(undefined);
     try {
-      const result = await captureRequest(record ? `${resource}/${record.caseId}` : resource, {
-        method: record ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json", ...(record ? {} : { "Idempotency-Key": requestId }) },
-        body: JSON.stringify(record ? { revision: record.revision, capture } : capture),
+      const result = await captureRequest(current ? `${resource}/${current.caseId}` : resource, {
+        method: current ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json", ...(current ? {} : { "Idempotency-Key": requestId }) },
+        body: JSON.stringify(current ? { revision: current.revision, capture } : capture),
       });
       setListVersion((version) => version + 1);
-      if (record) {
+      if (current) {
         setRecord(result);
-        setMessage("Corrección guardada.");
         return "Corrección guardada.";
       }
-      setCreated(result.caseId);
-      return "Captura guardada.";
+      setMessage(`Solicitud guardada en la bandeja común. Folio ${result.folio ?? result.caseId}.`);
+      setFormKey((key) => key + 1);
+      setView("lista");
+      return "Solicitud guardada.";
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveDocuments(current: StoredCapture, documents: VehicleDocumentReceipt[]) {
+    setSaving(true);
+    setMessage(undefined);
+    try {
+      const result = await captureRequest(`${resource}/${current.caseId}/documentos`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: current.revision, documents }),
+      });
+      setRecord(result);
+      setMessage("Documentos guardados.");
+      setListVersion((version) => version + 1);
     } finally {
       setSaving(false);
     }
@@ -81,14 +115,15 @@ export function CaptureWorkspace() {
 
   async function release(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!record || isSaving || isLoading) return;
+    if (!record || busy) return;
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
+    setMessage(undefined);
+    setFailure(undefined);
     if (!reason) {
-      setMessage("Escribe el motivo de devolución.");
+      setFailure("Escribe el motivo de devolución.");
       return;
     }
     setSaving(true);
-    setMessage(undefined);
     try {
       const response = await fetch(`${resource}/${record.caseId}/devolver`, {
         method: "POST",
@@ -97,11 +132,10 @@ export function CaptureWorkspace() {
         cache: "no-store",
       });
       if (!response.ok) throw new Error(statusMessages[response.status] ?? "No se pudo devolver el expediente.");
-      setRecord(undefined);
-      setFormKey((key) => key + 1);
+      changeView("lista");
       setMessage("Expediente devuelto a la bandeja común.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo devolver el expediente.");
+      setFailure(error instanceof Error ? error.message : "No se pudo devolver el expediente.");
     } finally {
       setListVersion((version) => version + 1);
       setSaving(false);
@@ -110,41 +144,57 @@ export function CaptureWorkspace() {
 
   return (
     <>
-      <CaptureList resource={resource} version={listVersion} disabled={isLoading || isSaving} onOpen={openCapture} />
-      <form method="dialog" onSubmit={lookup} className="mt-6 flex flex-wrap items-end gap-2">
-        <label className="min-w-56 flex-1">Identificador de expediente
-          <input name="caseId" className="mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2" required />
-        </label>
-        <button type="submit" disabled={isLoading || isSaving} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900">Consultar</button>
-      </form>
-      <p role="status" className="mt-2 text-sm text-slate-700">{message}</p>
-      {record && <p className="mt-4 break-all text-sm">Editando expediente {record.caseId} · Revisión {record.revision}</p>}
-      {created ? (
-        <p role="status" className="mt-5 rounded-xl bg-teal-50 p-4 text-teal-900">
-          Captura guardada. Identificador del expediente: <strong className="break-all">{created}</strong>
-        </p>
-      ) : (
-        <CaptureForm key={record ? `${record.caseId}:${record.revision}` : formKey} initial={record} disabled={isLoading || isSaving} onSave={save} />
-      )}
-      {record && (
-        <form method="dialog" onSubmit={release} className="mt-6 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-4">
-          <label className="min-w-56 flex-1">Motivo de devolución
-            <input name="reason" required maxLength={500}
-              className="mt-1 w-full rounded-lg border border-slate-400 bg-white px-3 py-2" />
-          </label>
-          <button type="submit" disabled={isLoading || isSaving} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900">
-            Devolver a la bandeja común
-          </button>
-        </form>
-      )}
-      {record && <AssignmentHistory key={record.caseId} resource={resource} caseId={record.caseId} />}
-      {(record || created) && (
-        <button type="button" disabled={isLoading || isSaving} className="mt-4 font-semibold text-teal-900 underline" onClick={() => {
-          setRecord(undefined);
-          setCreated(undefined);
-          setMessage(undefined);
-          setFormKey((key) => key + 1);
-        }}>Nueva captura</button>
+      <nav aria-label="Gestoría vehicular" className="mt-5 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} className={secondaryButton} aria-current={view === "lista" ? "page" : undefined}
+          onClick={() => changeView("lista")}>Bandeja</button>
+        <button type="button" disabled={busy} aria-current={view === "nueva" ? "page" : undefined}
+          className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
+          onClick={() => changeView("nueva")}>Nueva solicitud</button>
+      </nav>
+      {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-900">{message}</p>}
+      {failure && <p role="alert" className="mt-3 text-sm text-red-800">{failure}</p>}
+      {isLoading && <p role="status" className="mt-3 text-sm">Abriendo expediente…</p>}
+      <div hidden={view !== "lista"}>
+        <CaptureList key={formKey} resource={resource} version={listVersion} disabled={busy} onOpen={openCapture} />
+      </div>
+      <section hidden={view !== "nueva"}>
+        <h2 ref={view === "nueva" ? heading : undefined} tabIndex={-1} className="mt-5 text-xl font-semibold">Alta de solicitud</h2>
+        <CaptureForm key={formKey} compact disabled={busy || view !== "nueva"} onSave={save} />
+      </section>
+      {record && view === "detalle" && (
+        <section>
+          <h2 ref={heading} tabIndex={-1} className="mt-5 break-all text-xl font-semibold">{record.folio ?? record.caseId}</h2>
+          <p className="mt-1 text-sm text-slate-700">{record.clientName} · {record.entity}</p>
+          <div role="group" aria-label="Secciones del expediente" className="mt-4 flex flex-wrap gap-2">
+            {detailTabs.map(({ key, label }) => (
+              <button key={key} type="button" disabled={busy} aria-pressed={detail === key}
+                className={`${secondaryButton} ${detail === key ? "bg-teal-50" : ""}`}
+                onClick={() => {
+                  setMessage(undefined);
+                  setFailure(undefined);
+                  setDetail(key);
+                }}>{label}</button>
+            ))}
+          </div>
+          <div hidden={detail !== "datos"}>
+            <CaptureForm key={record.caseId} initial={record} disabled={busy} onSave={(capture, id) => save(capture, id, record)} />
+          </div>
+          <div hidden={detail !== "documentos"}>
+            <DocumentChecklist key={record.caseId} initial={record.documents ?? []} updatedAt={record.documentsUpdatedAt} disabled={busy}
+              onSave={(documents) => saveDocuments(record, documents)} />
+          </div>
+          {detail === "historial" && (
+            <>
+              <AssignmentHistory resource={resource} caseId={record.caseId} />
+              <form method="dialog" onSubmit={release} className="mt-4 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-white p-4">
+                <label className="min-w-56 flex-1">Motivo de devolución
+                  <input name="reason" required maxLength={500} className="mt-1 w-full rounded-lg border border-slate-400 px-3 py-2" />
+                </label>
+                <button type="submit" disabled={busy} className={secondaryButton}>Devolver a la bandeja común</button>
+              </form>
+            </>
+          )}
+        </section>
       )}
     </>
   );

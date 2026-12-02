@@ -289,6 +289,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(created.status, 201);
   assert.equal(created.headers.get("cache-control"), "no-store");
   const initial = await created.json();
+  assert.match(initial.folio, /^GV-\d{4}-0000001$/);
   assert.equal(initial.caseId, caseId);
   assert.equal(initial.revision, 0);
   assert.equal(initial.reporterEmail, capture.reporterEmail);
@@ -326,7 +327,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const firstPage = await list.json();
   assert.equal(firstPage.items.length, 20);
   assert.equal(firstPage.nextCursor, firstPage.items.at(-1).caseId);
-  assert.deepEqual(Object.keys(firstPage.items[0]).sort(), ["caseId", "clientName", "createdAt", "entity", "procedures", "revision"]);
+  assert.deepEqual(Object.keys(firstPage.items[0]).sort(), ["caseId", "clientName", "createdAt", "entity", "folio", "procedures", "revision"]);
   const next = await request(route + "?after=" + firstPage.nextCursor, { bearer: token });
   assert.equal(next.status, 200);
   const lastPage = await next.json();
@@ -334,7 +335,14 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const listedIds = [...firstPage.items, ...lastPage.items].map((item) => item.caseId);
   assert.deepEqual(listedIds, [caseId, secondId, ...remaining].sort().reverse());
 
-  assert.ok([...firstPage.items, ...lastPage.items].every((item) => item.clientName === null));
+  const items = [...firstPage.items, ...lastPage.items];
+  assert.ok(items.every((item) => item.clientName === null));
+  assert.deepEqual(items.map(({ folio }) => Number(folio.split("-").at(-1))).sort((a, b) => a - b),
+    Array.from({ length: items.length }, (_, index) => index + 1));
+  const byFolio = route + "?referencia=" + initial.folio.toLowerCase();
+  const filtered = await request(byFolio + "&bandeja=comun", { bearer: token });
+  assert.deepEqual((await filtered.json()).items.map((item) => item.caseId), [caseId]);
+  assert.deepEqual(await (await request(byFolio + "&bandeja=comun", { bearer: reviewToken })).json(), { items: [], nextCursor: null });
 
   const claim = (id, bearer, revision = 0) => request(route + "/" + id + "/tomar", { method: "POST", bearer, body: { revision } });
   assert.equal(await getStatus(route + "/" + caseId + "/tomar", { method: "POST", bearer: reviewToken, body: { revision: 0 } }), 403);
@@ -360,6 +368,32 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(revised.notes, capture.notes);
   assert.equal(revised.vehicleBrand, capture.vehicle.brand);
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction }), 409);
+  const own = await request(byFolio + "&bandeja=mis", { bearer: token });
+  assert.equal((await own.json()).items[0].clientName, correction.capture.clientName);
+  assert.deepEqual(await (await request(byFolio, { bearer: secondToken })).json(), { items: [], nextCursor: null });
+  const byUuid = await request(route + "?referencia=" + caseId.toUpperCase(), { bearer: token });
+  assert.equal((await byUuid.json()).items[0].folio, initial.folio);
+
+  const documents = [
+    { kind: "factura", status: "original", notes: "" },
+    { kind: "identificacion", status: "copia", notes: "Identificación de prueba" },
+    { kind: "tenencia", status: "sin_entregar", notes: "" },
+  ];
+  const documentsRoute = route + "/" + caseId + "/documentos";
+  const docOptions = { method: "PATCH", bearer: token, body: { revision: revised.revision, documents } };
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [documents[0], documents[0]] } }), 400);
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [{ ...documents[1], notes: "" }] } }), 400);
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, bearer: reviewToken }), 403);
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, bearer: secondToken }), 404);
+  assert.equal(await getStatus(documentsRoute.replace(tenantId, otherId), docOptions), 403);
+  const savedDocuments = await request(documentsRoute, docOptions);
+  assert.equal(savedDocuments.status, 200);
+  const documented = await savedDocuments.json();
+  assert.equal(documented.revision, revised.revision + 1);
+  assert.deepEqual(documented.documents, documents);
+  assert.ok(Date.parse(documented.documentsUpdatedAt));
+  assert.equal(await getStatus(documentsRoute, docOptions), 409);
+  assert.deepEqual((await (await request(route + "/" + caseId, { bearer: token })).json()).documents, documents);
   const replayed = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
   assert.equal(replayed.status, 201);
   assert.deepEqual(await replayed.json(), initial);
@@ -371,18 +405,20 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const release = (bearer, revision, reason) => getStatus(route + "/" + caseId + "/devolver", {
     method: "POST", bearer, body: { revision, reason },
   });
-  assert.equal(await release(secondToken, revised.revision, "Motivo ficticio"), 409);
+  assert.equal(await release(secondToken, documented.revision, "Motivo ficticio"), 409);
   assert.equal(await release(token, 1, "Revisión obsoleta"), 409);
-  assert.equal(await release(token, revised.revision, " "), 400);
-  assert.equal(await release(token, revised.revision, "Cambio de turno"), 204);
+  assert.equal(await release(token, documented.revision, " "), 400);
+  assert.equal(await release(token, documented.revision, "Cambio de turno"), 204);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
   assert.equal(await getStatus(historyRoute, { bearer: token }), 404);
   const staleClaim = await claim(caseId, token);
   assert.equal(staleClaim.status, 409);
   await staleClaim.body?.cancel();
-  const transferred = await claim(caseId, secondToken, 3);
+  const transferred = await claim(caseId, secondToken, documented.revision + 1);
   assert.equal(transferred.status, 200);
-  assert.equal((await transferred.json()).revision, 4);
+  const transferredCapture = await transferred.json();
+  assert.equal(transferredCapture.revision, documented.revision + 2);
+  assert.deepEqual(transferredCapture.documents, documents);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: token }), 404);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: secondToken }), 200);
   assert.equal(await getStatus(historyRoute, { bearer: token }), 404);
