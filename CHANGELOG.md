@@ -4,6 +4,7 @@
 
 - Configuración de Docker Compose para un servidor con HTTPS y PostgreSQL externo.
 - Configuración de TLS para el motor nativo de Prisma con el paquete CA de RDS.
+- Registro del paso y código de error de inicio de sesión en el servidor web.
 
 ## Mes 1 · Toma y devolución de expedientes
 
