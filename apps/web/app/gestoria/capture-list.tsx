@@ -8,6 +8,7 @@ const trays = [
   { value: "", label: "Todos" },
   { value: "mis", label: "Mis expedientes" },
   { value: "comun", label: "Disponibles" },
+  { value: "revision", label: "Por revisar" },
 ];
 
 type ListResult = {
@@ -15,11 +16,12 @@ type ListResult = {
   version: number;
 } & ({ page: VehicleManagementCapturePage } | { error: string });
 
-export function CaptureList({ resource, version, disabled, onOpen }: {
+export function CaptureList({ resource, version, disabled, onOpen, onReview }: {
   resource: string;
   version: number;
   disabled: boolean;
   onOpen: (id: string, claimRevision?: number) => Promise<void>;
+  onReview: (id: string) => void;
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [tray, setTray] = useState("");
@@ -92,7 +94,7 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
       </form>
       {inputError && <p role="alert" className="mt-2 text-sm text-red-800">{inputError}</p>}
       <div role="group" aria-label="Bandeja de expedientes" className="mt-4 flex flex-wrap gap-2">
-        {trays.map(({ value, label }) => (
+        {trays.filter(({ value }) => value !== "revision" || (result && "page" in result && result.page.canReview)).map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={tray === value} disabled={disabled}
             className={`rounded-full border border-teal-800 px-3 py-1.5 text-sm font-semibold ${tray === value ? "bg-teal-800 text-white" : "text-teal-900"}`}
             onClick={() => {
@@ -110,16 +112,20 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
             <li key={item.caseId} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="break-all text-xs font-semibold tracking-wide text-teal-900">{item.folio ?? item.caseId}</p>
-                <p className="break-words font-semibold">{item.clientName ?? "Disponible en la bandeja común"}</p>
+                <p className="break-words font-semibold">{item.review ? "Pendiente de revisión" : item.clientName ?? "Disponible en la bandeja común"}</p>
                 <p className="text-sm text-slate-700">
                   {item.entity} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
                 </p>
                 <p className="text-sm text-slate-700">{item.procedures.join(", ")}</p>
               </div>
-              <button type="button" disabled={disabled} onClick={() => void onOpen(item.caseId, item.clientName === null ? item.revision : undefined)}
-                aria-label={item.clientName === null ? `Tomar expediente ${item.folio ?? item.caseId}` : `Abrir expediente de ${item.clientName}, ${item.folio ?? item.caseId}`}
+              <button type="button" disabled={disabled} onClick={() => {
+                if (item.review) onReview(item.caseId);
+                else void onOpen(item.caseId, item.clientName === null ? item.revision : undefined);
+              }}
+                aria-label={item.review ? `Revisar expediente ${item.folio ?? item.caseId}` : item.clientName === null
+                  ? `Tomar expediente ${item.folio ?? item.caseId}` : `Abrir expediente de ${item.clientName}, ${item.folio ?? item.caseId}`}
                 className="rounded-lg border border-teal-800 px-3 py-2 font-semibold text-teal-900 disabled:opacity-60">
-                {item.clientName === null ? "Tomar expediente" : "Abrir expediente"}
+                {item.review ? "Revisar expediente" : item.clientName === null ? "Tomar expediente" : "Abrir expediente"}
               </button>
             </li>
           ))}

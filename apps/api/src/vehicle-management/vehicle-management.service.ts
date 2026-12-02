@@ -12,11 +12,11 @@ import { z } from "zod";
 import { DatabaseService } from "../database.module.js";
 import { CaseService } from "../cases/case.service.js";
 
-const captureOmit = { creationFingerprint: true, ownerIssuer: true, ownerSubject: true } as const;
+const captureOmit = { creationFingerprint: true, ownerIssuer: true, ownerSubject: true, awaitingReview: true } as const;
 const unassigned = { ownerIssuer: null, ownerSubject: null };
 
 type Actor = { issuer: string; subject: string };
-export type CaptureListFilter = { tray?: z.infer<typeof vehicleManagementTraySchema>; reference?: string };
+export type CaptureListFilter = { tray?: z.infer<typeof vehicleManagementTraySchema>; reference?: string; reviewAccess?: boolean };
 
 function owner(actor: Actor) {
   return { ownerIssuer: actor.issuer, ownerSubject: actor.subject };
@@ -88,7 +88,7 @@ export class VehicleManagementService {
       // La clave primaria por cuenta arbitra reintentos concurrentes.
       const existing = await client.case.findUnique({
         where: { tenantId_id: { tenantId: accountId, id: caseId }, service },
-        include: { vehicleManagementCapture: { omit: { ownerIssuer: true, ownerSubject: true } } },
+        include: { vehicleManagementCapture: { omit: { ownerIssuer: true, ownerSubject: true, awaitingReview: true } } },
       });
       if (existing?.vehicleManagementCapture) {
         const { creationFingerprint: original, ...capture } = existing.vehicleManagementCapture;
@@ -96,7 +96,10 @@ export class VehicleManagementService {
           // El permiso de crear por sí solo no permite consultar correcciones ajenas.
           return {
             ...existing,
-            vehicleManagementCapture: { ...capture, ...detail, documents: [], documentsUpdatedAt: null, revision: 0 },
+            vehicleManagementCapture: {
+              ...capture, ...detail, documents: [], documentsUpdatedAt: null, revision: 0,
+              procedureStages: [], closedAt: null,
+            },
           };
         }
       }
@@ -112,7 +115,7 @@ export class VehicleManagementService {
 
     try {
       return await client.update({
-        where: { ...where, revision },
+        where: { ...where, revision, closedAt: null },
         data: { documents, documentsUpdatedAt: new Date(), revision: { increment: 1 } },
         omit: captureOmit,
       });
@@ -131,6 +134,12 @@ export class VehicleManagementService {
     const key = { tenantId_caseId: { tenantId: accountId, caseId: id } };
     const current = await client.findUnique({ where: { ...key, ...owner(actor) } });
     if (!current) throw new NotFoundException("No se encontró la captura en esta cuenta.");
+    if (current.closedAt) throw new ConflictException("El expediente está concluido.");
+    if (Array.isArray(current.procedureStages) && current.procedureStages.length > 0 &&
+        (current.procedures.length !== detail.procedures.length ||
+          current.procedures.some((procedure, index) => procedure !== detail.procedures[index]))) {
+      throw new ConflictException("Los trámites con seguimiento conservan su catálogo original.");
+    }
 
     try {
       return await client.update({
@@ -152,7 +161,7 @@ export class VehicleManagementService {
     return this.database.client.$transaction(async (client) => {
       const target = { tenantId, caseId };
       const changed = await client.vehicleManagementCapture.updateMany({
-        where: { ...target, ...unassigned, revision },
+        where: { ...target, ...unassigned, revision, closedAt: null },
         data: { ...owner(actor), revision: { increment: 1 } },
       });
       if (changed.count) {
@@ -173,7 +182,7 @@ export class VehicleManagementService {
     await this.database.client.$transaction(async (client) => {
       const target = { tenantId, caseId };
       const changed = await client.vehicleManagementCapture.updateMany({
-        where: { ...target, ...owner(actor), revision },
+        where: { ...target, ...owner(actor), revision, closedAt: null },
         data: { ...unassigned, revision: { increment: 1 } },
       });
       if (!changed.count) throw new ConflictException("El expediente cambió o ya no está a tu cargo.");
@@ -203,6 +212,8 @@ export class VehicleManagementService {
 
   async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string, filter: CaptureListFilter = {}): Promise<VehicleManagementCapturePage> {
     const pageSize = 20;
+    const reviewTray = filter.tray === "revision";
+    if (reviewTray && !filter.reviewAccess) return { items: [], nextCursor: null };
     if (filter.tray === "comun" && !includePool) return { items: [], nextCursor: null };
     const visibility: Prisma.VehicleManagementCaptureWhereInput[] = filter.tray === "comun" ? [unassigned] : [owner(actor)];
     if (!filter.tray && includePool) visibility.push(unassigned);
@@ -213,7 +224,7 @@ export class VehicleManagementService {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
         ...(reference && !byFolio ? { id: reference.toLowerCase() } : {}),
-        vehicleManagementCapture: { is: { OR: visibility, ...(byFolio ? { folio: reference } : {}) } },
+        vehicleManagementCapture: { is: { ...(reviewTray ? { awaitingReview: true } : { OR: visibility }), ...(byFolio ? { folio: reference } : {}) } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(after ? { cursor: { tenantId_id: { tenantId, id: after } }, skip: 1 } : {}),
@@ -230,12 +241,14 @@ export class VehicleManagementService {
         caseId: id,
         folio: capture.folio,
         createdAt: createdAt.toISOString(),
-        clientName: capture.ownerIssuer === null ? null : capture.clientName,
+        clientName: reviewTray || capture.ownerIssuer === null ? null : capture.clientName,
+        ...(reviewTray ? { review: true as const } : {}),
         entity: capture.entity,
         procedures: capture.procedures,
         revision: capture.revision,
       }] : []),
       nextCursor: rows.length > pageSize ? page[pageSize - 1].id : null,
+      ...(filter.reviewAccess ? { canReview: true as const } : {}),
     };
   }
 

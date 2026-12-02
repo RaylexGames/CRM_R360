@@ -210,6 +210,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const gestora = "gestora-prueba";
   const revisora = "revisora-prueba";
   const segundoGestor = "segundo-gestor-prueba";
+  const supervisora = "supervisora-prueba";
   t.after(async () => {
     try {
       await database.tenantMembership.deleteMany({ where: { tenantId } });
@@ -225,7 +226,8 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   await database.tenantMembership.createMany({ data: [
     { tenantId, issuer, subject: gestora, permissions: ["VEHICLE_CAPTURE_CREATE", "VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT"] },
     { tenantId, issuer, subject: revisora, permissions: ["VEHICLE_CAPTURE_READ"] },
-    { tenantId, issuer, subject: segundoGestor, permissions: ["VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT"] },
+    { tenantId, issuer, subject: segundoGestor, permissions: ["VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_EDIT", "VEHICLE_CAPTURE_CLOSE"] },
+    { tenantId, issuer, subject: supervisora, permissions: ["VEHICLE_CAPTURE_READ", "VEHICLE_CAPTURE_REVIEW"] },
   ] });
   await app.listen(0, "127.0.0.1");
   const baseUrl = await app.getUrl();
@@ -254,6 +256,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const token = await sign(gestora);
   const reviewToken = await sign(revisora);
   const secondToken = await sign(segundoGestor);
+  const supervisorToken = await sign(supervisora);
   const request = (path, { method = "GET", bearer, body, key } = {}) => httpFetch(baseUrl + path, {
     method,
     headers: {
@@ -443,6 +446,94 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
     { action: "RELEASED", actorSubject: gestora, reason: "Cambio de turno" },
     { action: "CLAIMED", actorSubject: segundoGestor, reason: null },
   ]);
+
+  const operation = route + "/" + caseId + "/operacion";
+  const files = route + "/" + caseId + "/archivos";
+  const readOperation = async (bearer = secondToken) => {
+    const result = await request(operation, { bearer });
+    assert.equal(result.status, 200);
+    return result.json();
+  };
+  const transition = (index, stage, attachmentId) => ({ action: "estado", index, stage, note: "Operación ficticia", attachmentId });
+  let current = (await readOperation()).revision;
+  const writeOperation = async (change, status = 200, bearer = secondToken) => {
+    const result = await request(operation, { method: "POST", bearer, body: { revision: current, change } });
+    assert.equal(result.status, status, JSON.stringify(await result.clone().json()));
+    if (result.ok) current = (await result.json()).revision;
+    else await result.body?.cancel();
+  };
+  const fixturePdf = Buffer.from("%PDF-1.4\n% Archivo ficticio de integración\n%%EOF");
+  const upload = async (kind, contents = fixturePdf, status = 201) => {
+    const form = new FormData();
+    form.set("revision", String(current));
+    form.set("kind", kind);
+    form.set("file", new Blob([contents], { type: "application/pdf" }), "prueba.pdf");
+    const result = await httpFetch(baseUrl + files, {
+      method: "POST", headers: { Authorization: "Bearer " + secondToken }, body: form,
+    });
+    assert.equal(result.status, status);
+    if (!result.ok) { await result.body?.cancel(); return; }
+    const saved = await result.json();
+    current = saved.revision;
+    return saved.id;
+  };
+  assert.equal(await getStatus(operation, { bearer: supervisorToken }), 404);
+  assert.equal(await getStatus(operation, { bearer: token }), 404);
+  assert.equal(await getStatus(operation.replace(tenantId, otherId), { bearer: supervisorToken }), 403);
+  assert.equal((await readOperation()).procedures[0].stage, "Recibido");
+  await writeOperation({ action: "concluir", note: "Aún falta trámite" }, 409);
+  await writeOperation(transition(0, "En proceso"), 409);
+  await writeOperation(transition(0, "Documentación completa"));
+  assert.equal(await getStatus(route + "/" + caseId, {
+    method: "PATCH", bearer: secondToken, body: { revision: current, capture },
+  }), 409);
+  await writeOperation(transition(0, "En proceso"));
+  await writeOperation(transition(0, "En revisión"), 400);
+  await upload("resultado", Buffer.from("archivo que no es PDF"), 400);
+  const resultFile = await upload("resultado");
+  const deposit = await upload("deposito");
+  await writeOperation({
+    action: "movimiento", kind: "pago", amountCents: 125050, date: "2026-12-02", method: "Transferencia", attachmentId: deposit,
+  });
+  await writeOperation({ action: "movimiento", kind: "saldo", amountCents: 0, date: "2026-12-02" });
+  assert.equal((await readOperation()).reportedBalanceCents, 0);
+  await writeOperation(transition(0, "En revisión", deposit), 400);
+  await writeOperation(transition(0, "En revisión", resultFile));
+  assert.equal((await readOperation()).procedures[1].stage, "Recibido");
+  assert.equal((await (await request(route + "?bandeja=revision", { bearer: supervisorToken })).json()).items[0].caseId, caseId);
+  assert.deepEqual((await (await request(route + "?bandeja=revision", { bearer: secondToken })).json()).items, []);
+  const review = await readOperation(supervisorToken);
+  assert.equal(review.canWork, false);
+  assert.equal(review.reportedBalanceCents, null);
+  assert.deepEqual(review.files.map(({ id }) => id), [resultFile]);
+  assert.ok(review.events.every(({ data }) => data.action === "estado"));
+  assert.equal(await getStatus(files + "/" + deposit, { bearer: supervisorToken }), 404);
+  assert.equal(await getStatus(files + "/" + resultFile, { bearer: token }), 404);
+  const downloaded = await request(files + "/" + resultFile, { bearer: supervisorToken });
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get("content-disposition"), /^attachment; /);
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), fixturePdf);
+  await writeOperation(transition(0, "Listo"), 403);
+  await writeOperation(transition(0, "Listo"), 200, supervisorToken);
+  assert.equal(await getStatus(operation, { bearer: supervisorToken }), 404);
+  const delivery = await upload("entrega");
+  await writeOperation(transition(0, "Entregado", delivery));
+  await writeOperation(transition(1, "Documentación completa"));
+  await writeOperation(transition(1, "En proceso"));
+  await writeOperation(transition(1, "En revisión", resultFile));
+  await writeOperation(transition(1, "Cancelado"), 200, supervisorToken);
+  await writeOperation({ action: "concluir", note: "Cierre de prueba" });
+  const finished = await readOperation();
+  assert.ok(finished.closedAt);
+  assert.deepEqual(finished.procedures.map(({ stage }) => stage), ["Entregado", "Cancelado"]);
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, bearer: secondToken, body: { documents, revision: current } }), 409);
+  assert.equal(await release(secondToken, current, "No se debe devolver"), 409);
+  await writeOperation({ action: "reabrir", index: 0, note: "Reapertura de prueba" });
+  const reopened = await readOperation();
+  assert.equal(reopened.closedAt, null);
+  assert.equal(reopened.procedures[0].stage, "En proceso");
+  assert.equal(reopened.procedures[1].stage, "Cancelado");
+  assert.ok(reopened.events.find(({ data }) => data.action === "concluir"));
 
   await database.tenantMembership.updateMany({ where: { tenantId, issuer, subject: revisora }, data: { active: false } });
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 403);

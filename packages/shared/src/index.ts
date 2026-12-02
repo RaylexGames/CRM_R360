@@ -26,3 +26,21 @@ export {
   vehicleProcedureStates,
   vehicleProcedureTypes,
 } from "./vehicle-management.js";
+
+export {
+  attachmentKinds,
+  expenseKinds,
+  maxVehicleFileBytes,
+  procedureStages,
+  procedureTransitions,
+  vehicleAttachmentInputSchema,
+  vehicleOperationActionSchema,
+  vehicleOperationHistorySchema,
+  vehicleOperationSchema,
+  vehicleRevisionSchema,
+  vehicleTransitionEvidence,
+  vehicleTransitionRequiresReview,
+  type ProcedureStage,
+  type VehicleOperation,
+  type VehicleOperationAction,
+} from "./vehicle-operation.js";

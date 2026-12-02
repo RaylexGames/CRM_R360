@@ -12,21 +12,29 @@ import {
   Post,
   Query,
   Req,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import {
   vehicleDocumentChecklistSchema,
   vehicleManagementCaptureSchema,
   vehicleManagementReferenceSchema,
   vehicleManagementTraySchema,
+  vehicleAttachmentInputSchema,
+  vehicleOperationActionSchema,
+  maxVehicleFileBytes,
+  vehicleRevisionSchema as revision,
 } from "@r360/shared";
 import { z } from "zod";
 import { OidcAccessGuard, type AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
 import { VehicleManagementAccessService } from "./vehicle-management-access.service.js";
+import { VehicleOperationService } from "./vehicle-operation.service.js";
 
 const uuid = z.uuid();
-const revision = z.number().int().min(0).max(2_147_483_646);
 const correctionSchema = z.strictObject({
   revision,
   capture: vehicleManagementCaptureSchema,
@@ -35,6 +43,8 @@ const correctionSchema = z.strictObject({
 const claimSchema = z.strictObject({ revision });
 const releaseSchema = z.strictObject({ revision, reason: z.string().trim().min(1).max(500) });
 const documentsSchema = z.strictObject({ revision, documents: vehicleDocumentChecklistSchema });
+const operationSchema = z.strictObject({ revision, change: vehicleOperationActionSchema });
+const casePath = z.object({ tenantId: uuid, caseId: uuid });
 
 function validated<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
   const result = schema.safeParse(input);
@@ -47,7 +57,71 @@ function validated<T>(schema: z.ZodType<T>, input: unknown, message: string): T 
 @UseGuards(OidcAccessGuard)
 @Controller("cuentas/:tenantId/gestoria/capturas")
 export class VehicleManagementController {
-  constructor(private readonly access: VehicleManagementAccessService) {}
+  constructor(
+    private readonly access: VehicleManagementAccessService,
+    private readonly operation: VehicleOperationService,
+  ) {}
+
+  @Get(":caseId/operacion")
+  @Header("Cache-Control", "no-store")
+  readOperation(@Req() request: { identity: AuthenticatedIdentity }, @Param() params: unknown) {
+    const target = validated(casePath, params, "Identificador de cuenta o expediente inválido.");
+    return this.operation.read(target, request.identity);
+  }
+
+  @Get(":caseId/operacion/historial")
+  @Header("Cache-Control", "no-store")
+  readOperationHistory(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param() params: unknown,
+    @Query("antes") before: unknown,
+  ) {
+    const target = validated(casePath, params, "Identificador de cuenta o expediente inválido.");
+    const cursor = validated(z.string().regex(/^\d{1,10}$/).transform(Number).pipe(revision), before, "Cursor de historial inválido.");
+    return this.operation.history(target, request.identity, cursor);
+  }
+
+  @Post(":caseId/operacion")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  applyOperation(@Req() request: { identity: AuthenticatedIdentity }, @Param() params: unknown, @Body() input: unknown) {
+    const target = validated(casePath, params, "Identificador de cuenta o expediente inválido.");
+    const { revision: expectedRevision, change } = validated(operationSchema, input, "Revisa los datos de la operación.");
+    return this.operation.apply(target, request.identity, expectedRevision, change);
+  }
+
+  @Post(":caseId/archivos")
+  @Header("Cache-Control", "no-store")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: maxVehicleFileBytes, files: 1, fields: 2, fieldSize: 128 } }))
+  uploadFile(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param() params: unknown,
+    @Body() input: unknown,
+    @UploadedFile() file?: { originalname: string; buffer: Buffer },
+  ) {
+    if (!file) throw new BadRequestException("Selecciona un archivo.");
+    const target = validated(casePath, params, "Identificador de cuenta o expediente inválido.");
+    const { revision: expectedRevision, kind } = validated(vehicleAttachmentInputSchema, input, "Indica el tipo de archivo.");
+    return this.operation.upload(target, request.identity, expectedRevision, kind, file);
+  }
+
+  @Get(":caseId/archivos/:fileId")
+  @Header("Cache-Control", "no-store")
+  @Header("X-Content-Type-Options", "nosniff")
+  async downloadFile(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param() params: unknown,
+    @Param("fileId") fileId: string,
+  ) {
+    const target = validated(casePath, params, "Identificador de cuenta o expediente inválido.");
+    const id = validated(uuid, fileId, "Identificador de archivo inválido.");
+    const file = await this.operation.download(target, request.identity, id);
+    const extension = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" }[file.mediaType];
+    return new StreamableFile(file.content, {
+      type: file.mediaType, length: file.content.length,
+      disposition: `attachment; filename="r360-${id}.${extension ?? "bin"}"`,
+    });
+  }
 
   @Post()
   @Header("Cache-Control", "no-store")
