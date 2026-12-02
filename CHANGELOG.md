@@ -3,6 +3,7 @@
 ## Mes 1 · Preparación de servidor
 
 - Configuración de Docker Compose para un servidor con HTTPS y PostgreSQL externo.
+- Configuración de TLS para el motor nativo de Prisma con el paquete CA de RDS.
 
 ## Mes 1 · Toma y devolución de expedientes
 

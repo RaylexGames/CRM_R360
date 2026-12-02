@@ -57,6 +57,7 @@ services:
     image: ${R360_MIGRATE_IMAGE:?Define la imagen de migraciones}
     environment:
       DATABASE_URL: ${R360_MIGRATE_DATABASE_URL:?Configura la conexión de migración}
+      SSL_CERT_FILE: /run/r360/postgres-ca.pem
     volumes: *postgres_ca
 
 volumes:

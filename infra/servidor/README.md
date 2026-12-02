@@ -8,6 +8,7 @@ Esta configuración es candidata para EC2 en México Central. También funciona 
 - Preparar una IP estática y permitir 80 y 443. Limitar la administración a acceso autorizado. Mantener RDS en subredes privadas y limitar el acceso al grupo de seguridad de la EC2.
 - Configurar en Akky un registro A del subdominio hacia la IP del servidor y conservar los registros de correo. Registrar el callback exacto `https://<dominio>/auth/callback` en el cliente de Cognito de ese entorno.
 - Copiar `.env.example` a `.env` en el servidor con acceso limitado al operador de despliegue. Guardar allí la configuración del entorno y establecer las referencias de las imágenes por digest. Instalar en la ruta `R360_POSTGRES_CA_FILE` el paquete CA de RDS para México Central y asegurar que los contenedores puedan leerlo. La conexión debe verificar el certificado y el nombre del servidor PostgreSQL.
+- Usar `sslmode=verify-full&sslrootcert=/run/r360/postgres-ca.pem` en la URL de la API y `sslmode=require&sslaccept=strict` en la URL de migración. Compose entrega el paquete CA completo al motor nativo de Prisma mediante `SSL_CERT_FILE`.
 
 ## Instalar o actualizar
 
