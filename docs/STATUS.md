@@ -116,4 +116,10 @@ Se ajustó el canje del código al flujo documentado por Cognito y se conservó 
 
 La prueba directa con Cognito en México Central devolvió HTTP 200 en el flujo con PKCE al omitir `resource` y `invalid_grant` al enviar ese parámetro. Se añadió el modo Cognito por scope de recursos. La API exige firma, emisor, vencimiento, tipo de token de acceso, identificador del cliente y coincidencia exacta del scope. Si el token también declara audiencia, esta debe corresponder a la API. Los permisos por cuenta siguen sujetos a la membresía.
 
-Pasaron el lint, la compilación de API y web, la validación de Compose, tres pruebas de integración con PostgreSQL 17 y una prueba de inicio de sesión con Cognito simulado. El endpoint público devolvió `invalid_scope` al solicitar el permiso nuevo antes de habilitarlo. Faltan asociar el scope al cliente real, actualizar los contenedores y verificar el recorrido en AWS.
+Pasaron el lint, la compilación de API y web, la validación de Compose, tres pruebas de integración con PostgreSQL 17 y una prueba de inicio de sesión con Cognito simulado.
+
+### Hito alcanzado · Ambiente de pruebas e inicio de sesión · 2 de diciembre de 2026
+
+Gestoría Vehicular quedó disponible por HTTPS en el ambiente de validación de AWS México Central. La web y la API ejecutan la versión `316fad9` y el cliente de Cognito tiene habilitado el scope de Gestoría. El operador confirmó desde otro equipo que pudo iniciar sesión con su cuenta de prueba y que se mostraron el formulario y la bandeja autorizada. La bandeja respondió sin expedientes. [R360 Validación](https://validacion.r360legal.mx/gestoria)
+
+La siguiente comprobación en AWS es guardar una captura ficticia, volver a consultarla y verificar su toma desde la bandeja común.

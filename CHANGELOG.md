@@ -7,6 +7,7 @@
 - Registro del paso y código de error de inicio de sesión en el servidor web.
 - Canje del código de Cognito según el flujo documentado con PKCE y registro de una referencia para identificar códigos repetidos.
 - Autorización de Gestoría con un scope de recursos Cognito y verificación del cliente que recibió el token.
+- Ambiente de validación publicado por HTTPS en AWS México Central. Inicio de sesión real y acceso a la bandeja de Gestoría confirmados desde otro equipo.
 
 ## Mes 1 · Toma y devolución de expedientes
 
