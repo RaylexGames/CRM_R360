@@ -6,6 +6,7 @@ import {
   type vehicleManagementTraySchema,
   type VehicleDocumentReceipt,
   type VehicleManagementCapturePage,
+  type VehicleManagementDashboard,
   type VehicleManagementAssignmentHistory,
 } from "@r360/shared";
 import { z } from "zod";
@@ -210,8 +211,23 @@ export class VehicleManagementService {
     }));
   }
 
-  async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string, filter: CaptureListFilter = {}): Promise<VehicleManagementCapturePage> {
-    const pageSize = 20;
+  async dashboard(tenantId: string, actor: Actor, access: { canCreate: boolean; canRead: boolean; canEdit: boolean; canReview: boolean },
+    client: Prisma.TransactionClient): Promise<VehicleManagementDashboard> {
+    const { canCreate, canRead, canEdit, canReview } = access;
+    if (!canRead) return { canCreate, canRead, counts: { own: null, available: null, review: null }, recent: [] };
+
+    const captures = client.vehicleManagementCapture;
+    const [own, available, review, recent] = await Promise.all([
+      captures.count({ where: { tenantId, ...owner(actor) } }),
+      canEdit ? captures.count({ where: { tenantId, ...unassigned, closedAt: null } }) : null,
+      canReview ? captures.count({ where: { tenantId, awaitingReview: true } }) : null,
+      this.listCaptures(tenantId, actor, canEdit, undefined, {}, client, 5),
+    ]);
+    return { canCreate, canRead, counts: { own, available, review }, recent: recent.items };
+  }
+
+  async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string, filter: CaptureListFilter = {},
+    client: Prisma.TransactionClient = this.database.client, pageSize = 20): Promise<VehicleManagementCapturePage> {
     const reviewTray = filter.tray === "revision";
     if (reviewTray && !filter.reviewAccess) return { items: [], nextCursor: null };
     if (filter.tray === "comun" && !includePool) return { items: [], nextCursor: null };
@@ -219,7 +235,7 @@ export class VehicleManagementService {
     if (!filter.tray && includePool) visibility.push(unassigned);
     const reference = filter.reference;
     const byFolio = reference?.startsWith("GV-");
-    const rows = await this.database.client.case.findMany({
+    const rows = await client.case.findMany({
       where: {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
@@ -232,7 +248,7 @@ export class VehicleManagementService {
       select: {
         id: true,
         createdAt: true,
-        vehicleManagementCapture: { select: { folio: true, clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true } },
+        vehicleManagementCapture: { select: { folio: true, clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true, closedAt: true } },
       },
     });
     const page = rows.slice(0, pageSize);
@@ -243,6 +259,7 @@ export class VehicleManagementService {
         createdAt: createdAt.toISOString(),
         clientName: reviewTray || capture.ownerIssuer === null ? null : capture.clientName,
         ...(reviewTray ? { review: true as const } : {}),
+        ...(capture.closedAt ? { closed: true as const } : {}),
         entity: capture.entity,
         procedures: capture.procedures,
         revision: capture.revision,

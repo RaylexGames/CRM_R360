@@ -135,3 +135,9 @@ Se verificaron localmente el recorrido con dos gestores en Chromium de escritori
 El candidato permite que cada trámite avance por separado. El gestor carga evidencias privadas, registra importes y comprobantes y envía a revisión. La revisión tiene su propia bandeja. La entrega exige evidencia y la conclusión exige que todos los trámites estén entregados o cancelados. Se puede reabrir con motivo y conservar el historial. La verificación documental y el saldo informado son manuales. [Campos y pasos de aceptación](CAMPOS-GESTORIA.md)
 
 Pasaron lint, tipos, compilación, 9 pruebas unitarias, 3 de integración con PostgreSQL 17 y 6 Playwright. El recorrido autenticado adicional se verificó en Chromium de escritorio y móvil con dos identidades de prueba y API real. Se probaron los SQL de migración y la escritura y lectura desde el rol limitado de la API. El cambio queda pendiente de desplegar y verificar con Cognito real en AWS.
+
+### Panel modular de sistemas
+
+El panel toma del prototipo compartido el menú lateral, las tarjetas de sistemas y el resumen operativo. Gestoría Vehicular abre desde el panel y conserva su URL directa. Asistencia Legal Automovilística y el portafolio previsto aparecen como referencia de los servicios por habilitar. Los contadores, el alta rápida y los expedientes recientes de Gestoría se presentan según los permisos vigentes.
+
+Pasaron lint, tipos, compilación, 9 pruebas unitarias, 3 de integración con PostgreSQL 17 y 8 Playwright. En la comprobación autenticada se verificaron el alta desde el panel, la búsqueda por folio, las bandejas, la visibilidad por perfil y el cierre de sesión. Se verificó con un proveedor OIDC local el retorno al panel y a Gestoría. Queda pendiente publicar la versión en el ambiente AWS.

@@ -156,6 +156,13 @@ export class VehicleManagementController {
     return this.access.listCaptures(request.identity, accountId, cursor, filter);
   }
 
+  @Get("panel")
+  @Header("Cache-Control", "no-store")
+  dashboard(@Req() request: { identity: AuthenticatedIdentity }, @Param("tenantId") tenantId: string) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    return this.access.dashboard(request.identity, accountId);
+  }
+
   @Get(":caseId")
   @Header("Cache-Control", "no-store")
   async find(

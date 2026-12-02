@@ -13,8 +13,24 @@ test("la API comprueba PostgreSQL y la web refleja la conexión", async ({ page,
   expect(spec.paths["/api/v1/health"].get.responses).toHaveProperty("503");
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "CRM Legal R360" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Panel de control" })).toBeVisible();
   await expect(page.getByText("API conectada", { exact: true })).toBeVisible();
+});
+
+test("la portada enlaza al módulo disponible y distingue los sistemas previstos", async ({ page }) => {
+  await page.goto("/");
+  const sistema = page.getByRole("article").filter({ hasText: "Asistencia Legal Automovilística" });
+  await expect(sistema.getByText("En planeación", { exact: true })).toBeVisible();
+  await expect(sistema.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Expedientes recientes" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Abrir demostración" }).click();
+  await expect(page).toHaveURL(/\/gestoria$/);
+  await expect(page.getByRole("heading", { name: "Captura de Gestoría Vehicular" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect(nav.getByRole("link", { name: "Gestoría Vehicular" })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Panel de control" }).click();
+  await expect(page.getByRole("heading", { name: "Sistemas" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test("valida una captura sintética de Gestoría sin guardar datos", async ({ page }) => {

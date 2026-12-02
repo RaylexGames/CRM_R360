@@ -43,7 +43,20 @@ export type WebAuthSettings = NonNullable<ReturnType<typeof webAuthSettings>>;
 export const sessionName = "r360_session";
 export const transactionName = "r360_oidc";
 
-const transactionSchema = z.object({ state: z.string(), nonce: z.string(), verifier: z.string() });
+const signInDestinations = { inicio: "/", gestoria: "/gestoria" } as const;
+const destinationSchema = z.enum(["inicio", "gestoria"]);
+type SignInDestination = z.infer<typeof destinationSchema>;
+export function signInDestination(value: string | null) {
+  return destinationSchema.safeParse(value).data ?? "gestoria";
+}
+
+export function signInPath(destination: SignInDestination) {
+  return signInDestinations[destination];
+}
+
+const transactionSchema = z.object({
+  state: z.string(), nonce: z.string(), verifier: z.string(), destination: destinationSchema.default("gestoria"),
+});
 const sessionSchema = z.object({ token: z.string().min(1) });
 
 const providerErrors = new Set([
@@ -143,12 +156,13 @@ function discover(settings: WebAuthSettings) {
   );
 }
 
-export async function beginSignIn(settings: WebAuthSettings) {
+export async function beginSignIn(settings: WebAuthSettings, destination: SignInDestination) {
   const configuration = await discover(settings);
   const transaction = {
     state: oidc.randomState(),
     nonce: oidc.randomNonce(),
     verifier: oidc.randomPKCECodeVerifier(),
+    destination,
   };
   const url = oidc.buildAuthorizationUrl(configuration, {
     redirect_uri: new URL("/auth/callback", settings.origin).href,
@@ -192,6 +206,7 @@ export async function completeSignIn(settings: WebAuthSettings, request: Request
     }
     await storeCookie(settings, sessionName, { token: result.access_token }, Math.min(result.expires_in, 3_600));
     if (exchangeRef) console.info("[R360 auth] session established", `ref=${exchangeRef}`);
+    return signInPath(transaction.destination);
   } catch (error) {
     logSignInFailure(step, error, exchangeRef);
     throw error;

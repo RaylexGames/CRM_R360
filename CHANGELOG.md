@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Mes 1 · Panel modular de R360
+
+- Inicio con navegación compartida, catálogo de sistemas y acceso a Gestoría Vehicular.
+- Búsqueda por folio, contadores y expedientes recientes para el perfil autorizado, con acceso directo al alta y a las bandejas.
+- Inicio de sesión desde el panel o desde la ruta del módulo. Asistencia Legal Automovilística se muestra como módulo en planeación.
+
 ## Mes 1 · Seguimiento, evidencias y conclusión de Gestoría
 
 - Estados e historial por trámite. Bandeja de revisión con permiso de cuenta y evidencia accesible durante la revisión.
