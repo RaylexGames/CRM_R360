@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -54,7 +55,7 @@ const tokenClaims = new Set(["aud", "auth_time", "azp", "exp", "iat", "iss", "nb
 
 type SignInStep = "start" | "transaction" | "discovery" | "exchange" | "session";
 
-export function logSignInFailure(step: SignInStep, error: unknown) {
+export function logSignInFailure(step: SignInStep, error: unknown, exchangeRef?: string) {
   let reason = "unexpected";
   if (error instanceof oidc.AuthorizationResponseError || error instanceof oidc.ResponseBodyError) {
     reason = providerErrors.has(error.error) ? error.error : "provider_error";
@@ -71,7 +72,7 @@ export function logSignInFailure(step: SignInStep, error: unknown) {
     reason = "runtime_error";
   }
   // Las excepciones pueden contener URLs de retorno, cuerpos HTTP o datos del token.
-  console.warn("[R360 auth]", step, reason);
+  console.warn("[R360 auth]", step, reason, ...(exchangeRef ? [`ref=${exchangeRef}`] : []));
 }
 
 function key(settings: WebAuthSettings) {
@@ -160,6 +161,7 @@ export async function beginSignIn(settings: WebAuthSettings) {
 
 export async function completeSignIn(settings: WebAuthSettings, request: Request) {
   let step: SignInStep = "transaction";
+  let exchangeRef: string | undefined;
   try {
     const transaction = transactionSchema.parse(await readCookie(settings, transactionName));
     const callback = new URL("/auth/callback", settings.origin);
@@ -167,19 +169,26 @@ export async function completeSignIn(settings: WebAuthSettings, request: Request
     step = "discovery";
     const configuration = await discover(settings);
     step = "exchange";
+    const code = callback.searchParams.get("code");
+    if (code) {
+      exchangeRef = createHmac("sha256", key(settings)).update("r360-oidc-code:").update(code)
+        .digest("hex").slice(0, 16);
+    }
+    // Cognito conserva la audiencia solicitada al autorizar este código.
     const result = await oidc.authorizationCodeGrant(configuration, callback, {
       expectedState: transaction.state,
       expectedNonce: transaction.nonce,
       pkceCodeVerifier: transaction.verifier,
-    }, { resource: settings.audience });
+    });
     step = "session";
     if (!result.access_token || result.token_type.toLowerCase() !== "bearer" ||
         !result.expires_in || result.expires_in <= 0) {
       throw new Error("El proveedor no emitió un token de acceso válido.");
     }
     await storeCookie(settings, sessionName, { token: result.access_token }, Math.min(result.expires_in, 3_600));
+    if (exchangeRef) console.info("[R360 auth] session established", `ref=${exchangeRef}`);
   } catch (error) {
-    logSignInFailure(step, error);
+    logSignInFailure(step, error, exchangeRef);
     throw error;
   }
 }
