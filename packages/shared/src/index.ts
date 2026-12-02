@@ -14,6 +14,8 @@ export {
   vehicleManagementAssignmentHistorySchema,
   type VehicleManagementAssignmentHistory,
   vehicleManagementCapturePageSchema,
+  vehicleManagementDashboardSchema,
+  type VehicleManagementDashboard,
   type VehicleManagementCapturePage,
   type VehicleManagementCapture,
   vehicleManagementEntities,

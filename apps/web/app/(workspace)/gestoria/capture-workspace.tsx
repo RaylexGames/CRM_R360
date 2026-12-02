@@ -30,8 +30,15 @@ async function captureRequest(path: string, init?: RequestInit): Promise<StoredC
   return response.json();
 }
 
-export function CaptureWorkspace() {
-  const [view, setView] = useState<"lista" | "nueva" | "detalle" | "revision">("lista");
+export function CaptureWorkspace({ canRead, canCreate, includePool, initialView, initialTray, initialReference }: {
+  canRead: boolean;
+  canCreate: boolean;
+  includePool: boolean;
+  initialView: "lista" | "nueva";
+  initialTray?: string;
+  initialReference?: string;
+}) {
+  const [view, setView] = useState<"lista" | "nueva" | "detalle" | "revision">(initialView);
   const [detail, setDetail] = useState<(typeof detailTabs)[number]["key"]>("datos");
   const [record, setRecord] = useState<StoredCapture>();
   const [reviewId, setReviewId] = useState<string>();
@@ -96,7 +103,7 @@ export function CaptureWorkspace() {
       }
       setMessage(`Solicitud guardada en la bandeja común. Folio ${result.folio ?? result.caseId}.`);
       setFormKey((key) => key + 1);
-      setView("lista");
+      if (canRead) setView("lista");
       return "Solicitud guardada.";
     } finally {
       setSaving(false);
@@ -151,27 +158,29 @@ export function CaptureWorkspace() {
   return (
     <>
       <nav aria-label="Gestoría vehicular" className="mt-5 flex flex-wrap gap-2">
-        <button type="button" disabled={busy} className={secondaryButton} aria-current={view === "lista" ? "page" : undefined}
-          onClick={() => changeView("lista")}>Bandeja</button>
-        <button type="button" disabled={busy} aria-current={view === "nueva" ? "page" : undefined}
+        {canRead && <button type="button" disabled={busy} className={secondaryButton} aria-current={view === "lista" ? "page" : undefined}
+          onClick={() => changeView("lista")}>Bandeja</button>}
+        {canCreate && <button type="button" disabled={busy} aria-current={view === "nueva" ? "page" : undefined}
           className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
-          onClick={() => changeView("nueva")}>Nueva solicitud</button>
+          onClick={() => changeView("nueva")}>Nueva solicitud</button>}
       </nav>
       {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-900">{message}</p>}
       {failure && <p role="alert" className="mt-3 text-sm text-red-800">{failure}</p>}
       {isLoading && <p role="status" className="mt-3 text-sm">Abriendo expediente…</p>}
-      <div hidden={view !== "lista"}>
-        <CaptureList key={formKey} resource={resource} version={listVersion} disabled={busy} onOpen={openCapture} onReview={(id) => {
+      {canRead && <div hidden={view !== "lista"}>
+        <CaptureList key={formKey} resource={resource} version={listVersion} disabled={busy} includePool={includePool}
+          initialTray={formKey === 0 ? initialTray : undefined} initialReference={formKey === 0 ? initialReference : undefined}
+          onOpen={openCapture} onReview={(id) => {
           setReviewId(id);
           setMessage(undefined);
           setFailure(undefined);
           setView("revision");
         }} />
-      </div>
-      <section hidden={view !== "nueva"}>
+      </div>}
+      {canCreate && <section hidden={view !== "nueva"}>
         <h2 ref={view === "nueva" ? heading : undefined} tabIndex={-1} className="mt-5 text-xl font-semibold">Alta de solicitud</h2>
         <CaptureForm key={formKey} compact disabled={busy || view !== "nueva"} onSave={save} />
-      </section>
+      </section>}
       {view === "revision" && reviewId && (
         <OperationPanel key={reviewId} path={`${resource}/${reviewId}`} reviewOnly onBusy={setSaving} onReviewed={() => {
           changeView("lista");

@@ -126,6 +126,7 @@ export const vehicleManagementCapturePageSchema = z.object({
     caseId: z.uuid(),
     folio: vehicleManagementFolioSchema.optional(),
     review: z.literal(true).optional(),
+    closed: z.literal(true).optional(),
     clientName: z.string().nullable(),
     entity: z.string(),
     procedures: z.array(z.string()),
@@ -137,6 +138,15 @@ export const vehicleManagementCapturePageSchema = z.object({
 });
 
 export type VehicleManagementCapturePage = z.infer<typeof vehicleManagementCapturePageSchema>;
+
+const dashboardCount = z.number().int().nonnegative().nullable();
+export const vehicleManagementDashboardSchema = z.object({
+  canCreate: z.boolean(),
+  canRead: z.boolean(),
+  counts: z.object({ own: dashboardCount, available: dashboardCount, review: dashboardCount }),
+  recent: vehicleManagementCapturePageSchema.shape.items,
+});
+export type VehicleManagementDashboard = z.infer<typeof vehicleManagementDashboardSchema>;
 
 export const vehicleManagementAssignmentHistorySchema = z.array(z.object({
   action: z.enum(["CLAIMED", "RELEASED"]),

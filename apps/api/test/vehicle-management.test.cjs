@@ -134,6 +134,9 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   ] });
 
   const authorizedCapture = await access.createCapture(creator, ownerId, randomUUID(), capture);
+  assert.deepEqual(await access.dashboard(creator, ownerId), {
+    canCreate: true, canRead: false, counts: { own: null, available: null, review: null }, recent: [],
+  });
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
   await assert.rejects(() => access.findCapture(creator, ownerId, authorizedCapture.id), denied);
   assert.equal(await access.findCapture(reviewer, ownerId, authorizedCapture.id), null);
@@ -324,6 +327,19 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "?after=invalido", { bearer: reviewToken }), 400);
   const reviewerList = await request(route, { bearer: reviewToken });
   assert.deepEqual(await reviewerList.json(), { items: [], nextCursor: null });
+  const panelRoute = route + "/panel";
+  assert.equal(await getStatus(panelRoute), 401);
+  assert.equal(await getStatus(panelRoute.replace(tenantId, otherId), { bearer: token }), 403);
+  const limitedPanel = await request(panelRoute, { bearer: reviewToken });
+  assert.deepEqual(await limitedPanel.json(), {
+    canCreate: false, canRead: true, counts: { own: 0, available: null, review: null }, recent: [],
+  });
+  const availablePanel = await request(panelRoute, { bearer: token });
+  assert.equal(availablePanel.headers.get("cache-control"), "no-store");
+  const summary = await availablePanel.json();
+  assert.deepEqual(summary.counts, { own: 0, available: 21, review: null });
+  assert.equal(summary.recent.length, 5);
+  assert.ok(summary.recent.every((item) => item.clientName === null));
   const list = await request(route, { bearer: token });
   assert.equal(list.status, 200);
   assert.equal(list.headers.get("cache-control"), "no-store");
@@ -373,6 +389,8 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction }), 409);
   const own = await request(byFolio + "&bandeja=mis", { bearer: token });
   assert.equal((await own.json()).items[0].clientName, correction.capture.clientName);
+  const ownerPanel = await (await request(panelRoute, { bearer: token })).json();
+  assert.ok(ownerPanel.counts.own >= 1);
   assert.deepEqual(await (await request(byFolio, { bearer: secondToken })).json(), { items: [], nextCursor: null });
   const byUuid = await request(route + "?referencia=" + caseId.toUpperCase(), { bearer: token });
   assert.equal((await byUuid.json()).items[0].folio, initial.folio);
@@ -504,6 +522,9 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.deepEqual((await (await request(route + "?bandeja=revision", { bearer: secondToken })).json()).items, []);
   const review = await readOperation(supervisorToken);
   assert.equal(review.canWork, false);
+  const reviewPanel = await (await request(panelRoute, { bearer: supervisorToken })).json();
+  assert.deepEqual(reviewPanel.counts, { own: 0, available: null, review: 1 });
+  assert.deepEqual(reviewPanel.recent, []);
   assert.equal(review.reportedBalanceCents, null);
   assert.deepEqual(review.files.map(({ id }) => id), [resultFile]);
   assert.ok(review.events.every(({ data }) => data.action === "estado"));
@@ -538,4 +559,5 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   await database.tenantMembership.updateMany({ where: { tenantId, issuer, subject: revisora }, data: { active: false } });
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 403);
   assert.equal(await getStatus(route, { bearer: reviewToken }), 403);
+  assert.equal(await getStatus(panelRoute, { bearer: reviewToken }), 403);
 });

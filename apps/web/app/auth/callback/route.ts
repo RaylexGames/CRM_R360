@@ -6,10 +6,9 @@ export async function GET(request: Request) {
   const settings = webAuthSettings();
   if (!settings) return new Response(null, { status: 404 });
   try {
-    await completeSignIn(settings, request);
-    return authRedirect(settings, "/gestoria");
+    return authRedirect(settings, await completeSignIn(settings, request));
   } catch {
-    return authRedirect(settings, "/gestoria?auth=error");
+    return authRedirect(settings, "/?auth=error");
   } finally {
     await clearAuthCookie(settings, transactionName);
   }

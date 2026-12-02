@@ -16,17 +16,20 @@ type ListResult = {
   version: number;
 } & ({ page: VehicleManagementCapturePage } | { error: string });
 
-export function CaptureList({ resource, version, disabled, onOpen, onReview }: {
+export function CaptureList({ resource, version, disabled, includePool, initialTray = "", initialReference = "", onOpen, onReview }: {
   resource: string;
   version: number;
   disabled: boolean;
+  includePool: boolean;
+  initialTray?: string;
+  initialReference?: string;
   onOpen: (id: string, claimRevision?: number) => Promise<void>;
   onReview: (id: string) => void;
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
-  const [tray, setTray] = useState("");
-  const [reference, setReference] = useState("");
-  const [draft, setDraft] = useState("");
+  const [tray, setTray] = useState(initialTray);
+  const [reference, setReference] = useState(initialReference);
+  const [draft, setDraft] = useState(initialReference);
   const [inputError, setInputError] = useState<string>();
   const [result, setResult] = useState<ListResult>();
   const params = new URLSearchParams();
@@ -94,7 +97,9 @@ export function CaptureList({ resource, version, disabled, onOpen, onReview }: {
       </form>
       {inputError && <p role="alert" className="mt-2 text-sm text-red-800">{inputError}</p>}
       <div role="group" aria-label="Bandeja de expedientes" className="mt-4 flex flex-wrap gap-2">
-        {trays.filter(({ value }) => value !== "revision" || (result && "page" in result && result.page.canReview)).map(({ value, label }) => (
+        {trays.filter(({ value }) =>
+          (value !== "comun" || includePool) && (value !== "revision" || (result && "page" in result && result.page.canReview))
+        ).map(({ value, label }) => (
           <button key={value} type="button" aria-pressed={tray === value} disabled={disabled}
             className={`rounded-full border border-teal-800 px-3 py-1.5 text-sm font-semibold ${tray === value ? "bg-teal-800 text-white" : "text-teal-900"}`}
             onClick={() => {
