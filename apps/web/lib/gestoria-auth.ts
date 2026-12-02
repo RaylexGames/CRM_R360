@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { EncryptJWT, jwtDecrypt } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -16,8 +17,11 @@ const settingsSchema = z.object({
   clientId: z.string().min(1),
   clientSecret: z.string().min(1),
   audience: z.url({ protocol: /^https$/ }),
+  cognitoScope: z.string().regex(/^\S+$/).optional(),
   tenantId: z.uuid(),
   secret: z.string().regex(/^[0-9a-f]{64}$/i),
+}).refine((settings) => !settings.cognitoScope || settings.cognitoScope.startsWith(`${settings.audience}/`), {
+  path: ["cognitoScope"], message: "El scope de Cognito debe corresponder a la API.",
 });
 
 export function webAuthSettings() {
@@ -28,6 +32,7 @@ export function webAuthSettings() {
     clientId: process.env.R360_OIDC_CLIENT_ID,
     clientSecret: process.env.R360_OIDC_CLIENT_SECRET,
     audience: process.env.R360_OIDC_API_AUDIENCE,
+    cognitoScope: process.env.R360_OIDC_COGNITO_SCOPE || undefined,
     tenantId: process.env.R360_GESTORIA_TENANT_ID,
     secret: process.env.R360_WEB_SESSION_KEY,
   });
@@ -40,6 +45,39 @@ export const transactionName = "r360_oidc";
 
 const transactionSchema = z.object({ state: z.string(), nonce: z.string(), verifier: z.string() });
 const sessionSchema = z.object({ token: z.string().min(1) });
+
+const providerErrors = new Set([
+  "access_denied", "interaction_required", "invalid_client", "invalid_grant", "invalid_request",
+  "invalid_scope", "login_required", "server_error", "temporarily_unavailable", "unauthorized_client",
+]);
+const clientErrors = new Set([
+  "OAUTH_ABORT", "OAUTH_INVALID_RESPONSE", "OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED",
+  "OAUTH_JWT_CLAIM_COMPARISON_FAILED", "OAUTH_JWT_TIMESTAMP_CHECK_FAILED", "OAUTH_PARSE_ERROR",
+  "OAUTH_RESPONSE_IS_NOT_CONFORM", "OAUTH_RESPONSE_IS_NOT_JSON", "OAUTH_TIMEOUT",
+]);
+const tokenClaims = new Set(["aud", "auth_time", "azp", "exp", "iat", "iss", "nbf", "nonce"]);
+
+type SignInStep = "start" | "transaction" | "discovery" | "exchange" | "session";
+
+export function logSignInFailure(step: SignInStep, error: unknown, exchangeRef?: string) {
+  let reason = "unexpected";
+  if (error instanceof oidc.AuthorizationResponseError || error instanceof oidc.ResponseBodyError) {
+    reason = providerErrors.has(error.error) ? error.error : "provider_error";
+  } else if (error instanceof oidc.ClientError) {
+    reason = error.code && clientErrors.has(error.code) ? error.code : "oidc_client_error";
+    const details: unknown = error.cause instanceof Error ? error.cause.cause : undefined;
+    if (details && typeof details === "object" && "claim" in details &&
+        typeof details.claim === "string" && tokenClaims.has(details.claim)) {
+      reason += ` ${details.claim}`;
+    }
+  } else if (error instanceof z.ZodError) {
+    reason = "validation_error";
+  } else if (error instanceof TypeError) {
+    reason = "runtime_error";
+  }
+  // Las excepciones pueden contener URLs de retorno, cuerpos HTTP o datos del token.
+  console.warn("[R360 auth]", step, reason, ...(exchangeRef ? [`ref=${exchangeRef}`] : []));
+}
 
 function key(settings: WebAuthSettings) {
   return Buffer.from(settings.secret, "hex");
@@ -114,8 +152,9 @@ export async function beginSignIn(settings: WebAuthSettings) {
   };
   const url = oidc.buildAuthorizationUrl(configuration, {
     redirect_uri: new URL("/auth/callback", settings.origin).href,
-    scope: "openid",
-    resource: settings.audience,
+    ...(settings.cognitoScope ? { scope: `openid ${settings.cognitoScope}` } : {
+      scope: "openid", resource: settings.audience,
+    }),
     state: transaction.state,
     nonce: transaction.nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
@@ -126,17 +165,35 @@ export async function beginSignIn(settings: WebAuthSettings) {
 }
 
 export async function completeSignIn(settings: WebAuthSettings, request: Request) {
-  const transaction = transactionSchema.parse(await readCookie(settings, transactionName));
-  const callback = new URL("/auth/callback", settings.origin);
-  callback.search = new URL(request.url).search;
-  const result = await oidc.authorizationCodeGrant(await discover(settings), callback, {
-    expectedState: transaction.state,
-    expectedNonce: transaction.nonce,
-    pkceCodeVerifier: transaction.verifier,
-  }, { resource: settings.audience });
-  if (!result.access_token || result.token_type.toLowerCase() !== "bearer" ||
-      !result.expires_in || result.expires_in <= 0) {
-    throw new Error("El proveedor no emitió un token de acceso válido.");
+  let step: SignInStep = "transaction";
+  let exchangeRef: string | undefined;
+  try {
+    const transaction = transactionSchema.parse(await readCookie(settings, transactionName));
+    const callback = new URL("/auth/callback", settings.origin);
+    callback.search = new URL(request.url).search;
+    step = "discovery";
+    const configuration = await discover(settings);
+    step = "exchange";
+    const code = callback.searchParams.get("code");
+    if (code) {
+      exchangeRef = createHmac("sha256", key(settings)).update("r360-oidc-code:").update(code)
+        .digest("hex").slice(0, 16);
+    }
+    // Cognito conserva la audiencia solicitada al autorizar este código.
+    const result = await oidc.authorizationCodeGrant(configuration, callback, {
+      expectedState: transaction.state,
+      expectedNonce: transaction.nonce,
+      pkceCodeVerifier: transaction.verifier,
+    });
+    step = "session";
+    if (!result.access_token || result.token_type.toLowerCase() !== "bearer" ||
+        !result.expires_in || result.expires_in <= 0) {
+      throw new Error("El proveedor no emitió un token de acceso válido.");
+    }
+    await storeCookie(settings, sessionName, { token: result.access_token }, Math.min(result.expires_in, 3_600));
+    if (exchangeRef) console.info("[R360 auth] session established", `ref=${exchangeRef}`);
+  } catch (error) {
+    logSignInFailure(step, error, exchangeRef);
+    throw error;
   }
-  await storeCookie(settings, sessionName, { token: result.access_token }, Math.min(result.expires_in, 3_600));
 }

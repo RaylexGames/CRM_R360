@@ -3,9 +3,57 @@ const { randomUUID } = require("node:crypto");
 const { test } = require("node:test");
 const { NestFactory } = require("@nestjs/core");
 const { AppModule } = require("../dist/app.module.js");
+const { OidcAccessGuard } = require("../dist/auth/oidc-access.guard.js");
 const { DatabaseService } = require("../dist/database.module.js");
 const { VehicleManagementAccessService } = require("../dist/vehicle-management/vehicle-management-access.service.js");
 const { VehicleManagementService } = require("../dist/vehicle-management/vehicle-management.service.js");
+
+test("el acceso Cognito exige un token del cliente y el scope de Gestoría", async (t) => {
+  const { exportJWK, generateKeyPair, SignJWT } = require("jose");
+  const issuer = "https://auth.example.test";
+  const audience = "https://api.example.test";
+  const jwks = issuer + "/jwks";
+  const scope = audience + "/gestoria";
+  const config = {
+    OIDC_ISSUER: issuer, OIDC_JWKS_URL: jwks, OIDC_API_AUDIENCE: audience,
+    OIDC_COGNITO_CLIENT_ID: "r360-validation", OIDC_COGNITO_SCOPE: scope,
+  };
+  const previous = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, config);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const { privateKey, publicKey } = await generateKeyPair("RS256");
+  const jwk = { ...await exportJWK(publicKey), kid: "cognito-test", alg: "RS256", use: "sig" };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(String(url), jwks);
+    return Response.json({ keys: [jwk] });
+  });
+
+  const guard = new OidcAccessGuard();
+  const authenticate = async (claims) => {
+    const token = await new SignJWT(claims)
+      .setProtectedHeader({ alg: "RS256", kid: "cognito-test", typ: "JWT" })
+      .setIssuer(issuer).setSubject("gestora-prueba").setExpirationTime("2m").sign(privateKey);
+    const request = { headers: { authorization: `Bearer ${token}` } };
+    const context = { switchToHttp: () => ({ getRequest: () => request }) };
+    assert.equal(await guard.canActivate(context), true);
+    return request.identity;
+  };
+
+  const access = { token_use: "access", client_id: "r360-validation", scope: `openid ${scope}` };
+  assert.deepEqual(await authenticate(access), { issuer, subject: "gestora-prueba" });
+  for (const extra of [
+    { token_use: "id" }, { client_id: "other-client" }, { scope: "openid" },
+    { scope: `${scope}.otro` }, { aud: "https://otra-api.example.test" },
+  ]) {
+    await assert.rejects(() => authenticate({ ...access, ...extra }), (error) => error.getStatus() === 401);
+  }
+});
 
 test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false });

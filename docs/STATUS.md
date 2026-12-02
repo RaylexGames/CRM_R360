@@ -101,3 +101,25 @@ El documento público de descubrimiento del grupo Cognito de validación respond
 ### Preparación de servidor en México Central
 
 Se preparó la configuración de servidor Linux para evaluar EC2 con RDS PostgreSQL privado en México Central. Docker Compose validó la configuración con valores sintéticos. Caddy validó el proxy HTTPS y solo el proxy publica puertos. Durante la sesión no se aprovisionaron recursos, no se modificó DNS y no se verificó una publicación en AWS. Quedan pendientes el cálculo completo, la aprobación del cliente y la prueba con el dominio y Cognito reales. [Guía de servidor](../infra/servidor/README.md)
+
+### Preparación de infraestructura en México Central
+
+El responsable del proyecto comunicó la aprobación del cliente para la región y el presupuesto mensual de MXN 2,000. La plantilla de CloudFormation para EC2 y PostgreSQL en RDS privado se verificó localmente con cfn-lint para `mx-central-1`. Falta ejecutarla en la cuenta de AWS, donde se comprobarán disponibilidad, permisos y creación efectiva. El entorno de trabajo carece de una identidad de despliegue AWS y la conexión a STS está bloqueada. [Preparación de la pila](../infra/aws/README.md)
+
+AWS revirtió el primer intento de creación de `r360-validacion` porque RDS rechazó siete días de retención en el plan gratuito. La plantilla corregida usa cero días de respaldo automático en validación con datos sintéticos y conserva siete días para producción. La segunda pila, `r360-validacion-02`, terminó en `CREATE_COMPLETE`. El operador construyó las tres imágenes `99290d1` en EC2, comprobó la conexión de `psql` a RDS con `verify-full` y creó los usuarios `r360_migrate` y `r360_api`.
+
+Se aplicó el SQL de las siete migraciones del candidato sobre PostgreSQL 17 local y se verificó que el usuario de la API pueda consultar cuentas, actualizar capturas y agregar eventos de asignación con permisos limitados. En AWS, `prisma migrate deploy` aplicó las siete migraciones, el usuario de la API comprobó acceso cifrado a las capturas y Gestoría cargó por HTTPS en el navegador del operador.
+
+El sitio de validación llegó a Cognito y el operador completó el cambio inicial de contraseña. Cognito aceptó el secreto del cliente corregido durante una comprobación con un código ficticio. El diagnóstico desplegado en EC2 mostró `invalid_grant` durante el retorno real.
+
+Se ajustó el canje del código al flujo documentado por Cognito y se conservó la vinculación de audiencia en la solicitud de autorización. El registro incluye una referencia HMAC para correlacionar intentos del mismo código. Pasaron el análisis estático, la compilación y una prueba con un proveedor simulado que comprobó el canje con PKCE, la sesión y la correlación de un código repetido. Falta verificar el ajuste con un inicio de sesión real en AWS.
+
+La prueba directa con Cognito en México Central devolvió HTTP 200 en el flujo con PKCE al omitir `resource` y `invalid_grant` al enviar ese parámetro. Se añadió el modo Cognito por scope de recursos. La API exige firma, emisor, vencimiento, tipo de token de acceso, identificador del cliente y coincidencia exacta del scope. Si el token también declara audiencia, esta debe corresponder a la API. Los permisos por cuenta siguen sujetos a la membresía.
+
+Pasaron el lint, la compilación de API y web, la validación de Compose, tres pruebas de integración con PostgreSQL 17 y una prueba de inicio de sesión con Cognito simulado.
+
+### Hito alcanzado · Ambiente de pruebas e inicio de sesión · 2 de diciembre de 2026
+
+Gestoría Vehicular quedó disponible por HTTPS en el ambiente de validación de AWS México Central. La web y la API ejecutan la versión `316fad9` y el cliente de Cognito tiene habilitado el scope de Gestoría. El operador confirmó desde otro equipo que pudo iniciar sesión con su cuenta de prueba y que se mostraron el formulario y la bandeja autorizada. La bandeja respondió sin expedientes. [R360 Validación](https://validacion.r360legal.mx/gestoria)
+
+La siguiente comprobación en AWS es guardar una captura ficticia, volver a consultarla y verificar su toma desde la bandeja común.

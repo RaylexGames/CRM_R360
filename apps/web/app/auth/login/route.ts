@@ -1,4 +1,4 @@
-import { authRedirect, beginSignIn, webAuthSettings } from "../../../lib/gestoria-auth";
+import { authRedirect, beginSignIn, logSignInFailure, webAuthSettings } from "../../../lib/gestoria-auth";
 
 export async function GET() {
   const settings = webAuthSettings();
@@ -8,7 +8,8 @@ export async function GET() {
       status: 303,
       headers: { Location: (await beginSignIn(settings)).href, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
     });
-  } catch {
+  } catch (error) {
+    logSignInFailure("start", error);
     return authRedirect(settings, "/gestoria?auth=error");
   }
 }
