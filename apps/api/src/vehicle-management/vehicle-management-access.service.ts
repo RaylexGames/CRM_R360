@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
-import { TenantPermission } from "@r360/database";
+import { TenantPermission, type Prisma } from "@r360/database";
 import type { VehicleDocumentReceipt } from "@r360/shared";
 import { z } from "zod";
 import type { AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
@@ -20,7 +20,9 @@ export class VehicleManagementAccessService {
 
   async listCaptures(identity: AuthenticatedIdentity, tenantId: string, after?: string, filter?: CaptureListFilter) {
     const permissions = await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
-    return this.vehicleManagement.listCaptures(tenantId, identity, permissions.includes(TenantPermission.VEHICLE_CAPTURE_EDIT), after, filter);
+    return this.vehicleManagement.listCaptures(tenantId, identity, permissions.includes(TenantPermission.VEHICLE_CAPTURE_EDIT), after, {
+      ...filter, reviewAccess: permissions.includes(TenantPermission.VEHICLE_CAPTURE_REVIEW),
+    });
   }
 
   async saveDocuments(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number, documents: VehicleDocumentReceipt[]) {
@@ -60,9 +62,9 @@ export class VehicleManagementAccessService {
     }
   }
 
-  private async assertPermission(identity: AuthenticatedIdentity, tenantId: string, permission: TenantPermission) {
+  async assertPermission(identity: AuthenticatedIdentity, tenantId: string, permission: TenantPermission, client: Prisma.TransactionClient = this.database.client) {
     const { issuer, subject } = identity;
-    const membership = await this.database.client.tenantMembership.findUnique({
+    const membership = await client.tenantMembership.findUnique({
       where: { tenantId_issuer_subject: { tenantId: z.uuid().parse(tenantId), issuer, subject } },
       select: { active: true, permissions: true },
     });

@@ -22,3 +22,13 @@ La hoja GESTORIA enumera Administrador, Supervisor, Gestor y Cliente - Usuario. 
 Las capturas nuevas de Gestoría ingresan a la bandeja común de la cuenta. Las membresías activas de consulta y corrección pueden ver un resumen operativo y tomar expedientes disponibles. El detalle y la corrección quedan reservados al gestor que tomó el expediente. El responsable puede devolverlo con motivo para que otro gestor lo tome. La toma y la devolución registran actor y hora. Esta política aplica a la captura editable actual. Los permisos de otras etapas y la intervención de supervisión se definirán por acción.
 
 Para la ronda de pruebas se prevén identidades separadas bajo el nombre Rob por perfil. Se usarán datos sintéticos. La creación de cuentas de prueba depende de conectar el proveedor de identidad y aprobar sus asignaciones. El correo real de recepción se configurará al invitar a los usuarios.
+
+## Seguimiento en validación
+
+| Permisos en la membresía | Alcance |
+| --- | --- |
+| Consulta y edición | El gestor responsable verifica documentos, avanza el trámite, registra movimientos y carga o descarga archivos. |
+| Consulta y revisión, `VEHICLE_CAPTURE_REVIEW` | Permite revisar solicitudes pendientes de la misma cuenta y descargar archivos de resultado mientras tienen un trámite en revisión. Facturas y depósitos conservan el alcance del responsable. Cancelar fuera de revisión exige además ser responsable con edición. |
+| Consulta y cierre, `VEHICLE_CAPTURE_CLOSE` | El gestor responsable puede concluir o reabrir con motivo. Se comprueban el estado y la revisión vigentes. |
+
+Las membresías actuales conservan sus permisos. Para probar el recorrido completo se habilitan las acciones de revisión y cierre expresamente en las identidades sintéticas correspondientes.

@@ -17,6 +17,8 @@ export interface StoredCapture {
   folio?: string;
   documents?: VehicleDocumentReceipt[];
   documentsUpdatedAt?: string | null;
+  closedAt?: string | null;
+  procedureStages?: string[];
   revision: number;
   clientName: string;
   reporterPhone: string;
@@ -38,10 +40,11 @@ interface Props {
   initial?: StoredCapture;
   disabled?: boolean;
   compact?: boolean;
+  lockedProcedures?: boolean;
   onSave?: (capture: VehicleManagementCapture, requestId: string) => Promise<string>;
 }
 
-export function CaptureForm({ initial, disabled, compact, onSave }: Props) {
+export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSave }: Props) {
   const id = useId();
   const [message, setMessage] = useState<{ valid: boolean; text: string }>();
 
@@ -69,7 +72,7 @@ export function CaptureForm({ initial, disabled, compact, onSave }: Props) {
         ownerName: values.get("ownerName"),
       },
       entity: values.get("entity"),
-      procedures: values.getAll("procedures"),
+      procedures: lockedProcedures ? initial?.procedures : values.getAll("procedures"),
     });
     const labels = {
       clientName: "Revisa el nombre del cliente.",
@@ -167,10 +170,11 @@ export function CaptureForm({ initial, disabled, compact, onSave }: Props) {
             {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
           </select>
         </div>
-        <p className="text-sm text-slate-700 sm:col-span-2">Selecciona entre uno y seis.</p>
+        <p className="text-sm text-slate-700 sm:col-span-2">{lockedProcedures ? "Trámites en seguimiento" : "Selecciona entre uno y seis."}</p>
         {vehicleProcedureTypes.map((procedure) => (
           <label key={procedure} className="flex items-start gap-3">
-            <input type="checkbox" name="procedures" value={procedure} defaultChecked={initial?.procedures.includes(procedure)} className="mt-1 size-4 shrink-0 accent-teal-700" />
+            <input type="checkbox" name="procedures" value={procedure} disabled={lockedProcedures}
+              defaultChecked={initial?.procedures.includes(procedure)} className="mt-1 size-4 shrink-0 accent-teal-700" />
             <span>{procedure}</span>
           </label>
         ))}

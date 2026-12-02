@@ -42,18 +42,18 @@ Las nueve filas admiten `Original`, `Copia` o `Sin entregar` y observaciones. `P
 | Pagos de tenencia | A44:F44 | Forma de recepción y años cubiertos cuando se entregan. | Sí |
 | Contrato de venta o responsiva | A45:E45 | Forma de recepción y observación. | Sí |
 | Otros | A46:E46 | Forma de recepción y observación. | Sí |
-| Adjuntos, comprobante de depósito y expediente completo | A62:A65 | Cargar archivos, vincular el comprobante de depósito y verificar expediente completo según requisitos aprobados. | Pendiente. |
+| Adjuntos, comprobante de depósito y expediente completo | A62:A65 | El responsable puede cargar y descargar PDF, JPG y PNG privados. Puede vincular un comprobante al registrar el pago. | Archivos disponibles. La verificación de completitud es manual por trámite mientras se acuerdan los requisitos. |
 
 ## Seguimiento, pagos y cierre
 
 | Campo o control | Fuente | Captura y regla operativa | Disponibilidad |
 | --- | --- | --- | --- |
-| Estatus del trámite | A48:B48, E75:E84 | La hoja enumera Recibido, Documentación completa, Documentación Incompleta, En proceso, Pagado, En revisión, Listo, Entregado, Cancelado y Facturado. Antes de habilitar cambios se necesita acordar transiciones, evidencias y permisos. | Catálogo en código. El cambio de estatus y su historial quedan pendientes. |
-| Costos gubernamentales, honorarios, anticipos y saldo | A51:C55 | Registrar importes y fechas de pago. Saldo sujeto a la base de cálculo y alcance por expediente o por trámite. | Pendiente de reglas de captura y cálculo. |
-| Método, fecha, factura y comprobante de depósito | A56:C58, A65 | Datos y evidencia del pago de derechos y de la facturación. | Pendiente de formato, permisos y carga de archivos. |
-| Fecha, usuario y movimiento del historial | A59:C60 | Cada operación de seguimiento tendrá historial. La toma y la devolución ya guardan actor, fecha, acción y motivo cuando aplica. | Historial de asignación disponible para el gestor a cargo. Pendientes los demás eventos y la identificación nominal. |
-| Expediente completo y concluido | A63:A64 | Verificar documentación y requisitos de los trámites, registrar conclusión y conservar evidencia de entrega. | Pendiente de criterios y autoridad de cierre. |
-| Perfiles | A67:A71 | La hoja prevé Administrador, Supervisor, Gestor y Cliente–Usuario. La captura operativa usa permisos de alta, consulta y edición acotados a la cuenta y a su gestor responsable. | Permisos de captura disponibles. Pendientes los alcances de supervisión y de cliente. [Matriz de acceso](ACCESS-MATRIX.md) |
+| Estatus del trámite | A48:B48, E75:E84 | Cada trámite inicia Recibido. Pasa por verificación documental, proceso, revisión y entrega. Se registra motivo y se exige archivo al enviar a revisión o entregar. Los hitos económicos van en Pagos y facturación. | Recorrido disponible en el candidato. Pendientes las reglas definitivas por cuenta, entidad y trámite. |
+| Costos gubernamentales, honorarios, anticipos y saldo | A51:C55 | Registrar importes y fechas a nivel expediente. El último saldo informado se consulta en la misma sección. | Captura manual. Pendientes fórmula de saldo, conciliación y alcance por trámite. |
+| Método, fecha, factura y comprobante de depósito | A56:C58, A65 | Registrar fecha, método y referencia según el concepto. Vincular el comprobante o la factura cuando aplique. | Registro de datos y archivos disponible. Emisión fiscal y conciliación pendientes de reglas. |
+| Fecha, usuario y movimiento del historial | A59:C60 | Se registra identidad autenticada, fecha, cambio y motivo cuando corresponde. El expediente conserva el historial de asignación y el de seguimiento. | Disponible y paginado. Pendiente el nombre visible de otros actores. |
+| Expediente completo y concluido | A63:A64 | La revisión documental se registra por trámite. El gestor autorizado concluye cuando todos están entregados o cancelados. Puede reabrir con motivo y devolver un trámite a gestión. | Implementado para validación. Condiciones financieras y documentales específicas pendientes de aprobación. |
+| Perfiles | A67:A71 | El responsable gestiona y registra. El permiso de revisión habilita la cola de su cuenta y los archivos de resultado durante la revisión. El permiso de cierre se añade expresamente al gestor responsable. | Habilitación por membresía. Pendientes la administración de perfiles y el portal del cliente. [Matriz de acceso](ACCESS-MATRIX.md) |
 
 ## Prueba de aceptación operativa
 
@@ -61,3 +61,7 @@ Las nueve filas admiten `Original`, `Copia` o `Sin entregar` y observaciones. `P
 2. Buscar por folio en **Disponibles**. Verificar que el resumen muestre fecha, entidad y trámites. Tomar el expediente.
 3. Consultar **Mis expedientes** y corregir un dato. En **Documentos**, registrar una factura original, una identificación en copia con observación y tenencia sin entregar. Volver a abrir el expediente para comprobar que se conservaron.
 4. Devolver el expediente con motivo y verificar que reaparezca en **Disponibles**. Con otro gestor autorizado, tomarlo y consultar la toma y la devolución en **Asignación e historial**.
+5. En **Seguimiento**, guardar la verificación de documentos, avanzar un trámite a **En proceso** y subir un **Resultado para revisión** en **Archivos**. Enviarlo a revisión vinculando el resultado.
+6. Con una identidad de revisión, abrir **Por revisar**, descargar el resultado y marcar el trámite **Listo** o devolverlo con motivo. El gestor puede continuar después de volver a abrir el expediente.
+7. Registrar un pago y su comprobante. Cargar y vincular evidencia de entrega para marcar el trámite **Entregado**. Si hay varios trámites, comprobar que sus estados avanzan por separado.
+8. Con permiso de cierre, concluir cuando todos los trámites estén entregados o cancelados. Comprobar que puedan consultarse archivos e historial. Reabrir con motivo si hay que rectificar y elegir el trámite que vuelve a gestión.

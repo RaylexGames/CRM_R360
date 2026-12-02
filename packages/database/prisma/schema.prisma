@@ -55,15 +55,21 @@ model VehicleManagementCapture {
   procedures    String[]
   documents     Json     @default("[]")
   documentsUpdatedAt DateTime? @map("documents_updated_at") @db.Timestamptz(3)
+  procedureStages Json   @default("[]") @map("procedure_stages")
+  awaitingReview Boolean @default(false) @map("awaiting_review")
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(3)
   revision      Int      @default(0)
   ownerIssuer   String?  @map("owner_issuer")
   ownerSubject  String?  @map("owner_subject")
   assignmentEvents VehicleCaptureAssignmentEvent[]
+  operationEvents VehicleOperationEvent[]
+  operationFiles VehicleOperationFile[]
   creationFingerprint String? @map("creation_fingerprint")
   case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
 
   @@id([tenantId, caseId])
   @@unique([tenantId, folio])
+  @@index([tenantId, awaitingReview])
   @@map("vehicle_management_captures")
 }
 
@@ -81,6 +87,8 @@ enum TenantPermission {
   VEHICLE_CAPTURE_CREATE
   VEHICLE_CAPTURE_READ
   VEHICLE_CAPTURE_EDIT
+  VEHICLE_CAPTURE_REVIEW
+  VEHICLE_CAPTURE_CLOSE
 }
 
 model TenantMembership {
@@ -113,4 +121,35 @@ model VehicleCaptureAssignmentEvent {
 
   @@index([tenantId, caseId, id])
   @@map("vehicle_capture_assignment_events")
+}
+
+model VehicleOperationEvent {
+  id           String @id @default(uuid()) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  caseId       String @map("case_id") @db.Uuid
+  actorIssuer  String @map("actor_issuer")
+  actorSubject String @map("actor_subject")
+  revision     Int
+  payload      Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  capture      VehicleManagementCapture @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@unique([tenantId, caseId, revision])
+  @@map("vehicle_operation_events")
+}
+
+model VehicleOperationFile {
+  id        String @id @default(uuid()) @db.Uuid
+  tenantId  String @map("tenant_id") @db.Uuid
+  caseId    String @map("case_id") @db.Uuid
+  kind      String
+  name      String
+  mediaType String @map("media_type")
+  size      Int
+  content   Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  capture   VehicleManagementCapture @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@index([tenantId, caseId])
+  @@map("vehicle_operation_files")
 }

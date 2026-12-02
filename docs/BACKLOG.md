@@ -5,7 +5,7 @@ El objetivo interno es verificar ambos módulos durante el primer mes. El trabaj
 | Estado | Trabajo |
 | --- | --- |
 | Confirmado | Definir usuarios, membresías de cuenta, perfiles, permisos y reglas de auditoría. Implementar y probar el aislamiento multicliente. |
-| Prioridad 1 · En curso | Completar Gestoría Vehicular. El siguiente incremento une identidad autorizada, captura y persistencia de cliente, vehículo y trámites, conforme a la hoja GESTORIA. |
+| Prioridad 1 · En curso | Completar Gestoría Vehicular. El candidato implementa captura, seguimiento por trámite, revisión, archivos, registro económico y conclusión. Quedan los catálogos autorizados, la gestión de perfiles y reasignaciones, las reglas por cuenta y la aceptación en AWS. |
 | Prioridad 2 · En espera | Tras verificar Gestoría, implementar Asistencia Legal Automovilística con el Excel y el procedimiento operativo. |
 | Confirmado | Implementar PWA instalable, bandeja de avisos, tareas, recordatorios y push condicionado a permisos y compatibilidad. |
 | Confirmado | Incorporar gestión de expedientes, fotos a PDF, API autorizada, importación y exportaciones por cliente. |

@@ -101,7 +101,7 @@ export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSc
 export const vehicleManagementFolioSchema = z.string().regex(/^GV-[0-9]{4}-[0-9]{7,10}$/);
 export const vehicleManagementReferenceSchema = z.string().trim().toUpperCase()
   .pipe(z.union([vehicleManagementFolioSchema, z.uuid()]));
-export const vehicleManagementTraySchema = z.enum(["mis", "comun"]);
+export const vehicleManagementTraySchema = z.enum(["mis", "comun", "revision"]);
 
 // GESTORIA!A38:A46 y B37:E37.
 export const vehicleDocumentKinds = [
@@ -125,6 +125,7 @@ export const vehicleManagementCapturePageSchema = z.object({
   items: z.array(z.object({
     caseId: z.uuid(),
     folio: vehicleManagementFolioSchema.optional(),
+    review: z.literal(true).optional(),
     clientName: z.string().nullable(),
     entity: z.string(),
     procedures: z.array(z.string()),
@@ -132,6 +133,7 @@ export const vehicleManagementCapturePageSchema = z.object({
     revision: z.number().int().nonnegative(),
   })),
   nextCursor: z.uuid().nullable(),
+  canReview: z.literal(true).optional(),
 });
 
 export type VehicleManagementCapturePage = z.infer<typeof vehicleManagementCapturePageSchema>;

@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Mes 1 · Seguimiento, evidencias y conclusión de Gestoría
+
+- Estados e historial por trámite. Bandeja de revisión con permiso de cuenta y evidencia accesible durante la revisión.
+- Archivos privados de expediente, registro de movimientos y saldo informado, con referencia y comprobante.
+- Entrega con evidencia, conclusión y reapertura con motivo e historial.
+
 ## Mes 1 · Operación diaria de Gestoría
 
 - Alta rápida con datos opcionales desplegables y folio automático por cuenta y año. Búsqueda por folio y filtros para expedientes propios y disponibles.
