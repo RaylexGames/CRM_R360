@@ -1,9 +1,10 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { TenantPermission } from "@r360/database";
+import type { VehicleDocumentReceipt } from "@r360/shared";
 import { z } from "zod";
 import type { AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
 import { DatabaseService } from "../database.module.js";
-import { VehicleManagementService } from "./vehicle-management.service.js";
+import { VehicleManagementService, type CaptureListFilter } from "./vehicle-management.service.js";
 
 @Injectable()
 export class VehicleManagementAccessService {
@@ -17,9 +18,19 @@ export class VehicleManagementAccessService {
     return this.vehicleManagement.createCapture(tenantId, requestId, input);
   }
 
-  async listCaptures(identity: AuthenticatedIdentity, tenantId: string, after?: string) {
+  async listCaptures(identity: AuthenticatedIdentity, tenantId: string, after?: string, filter?: CaptureListFilter) {
     const permissions = await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
-    return this.vehicleManagement.listCaptures(tenantId, identity, permissions.includes(TenantPermission.VEHICLE_CAPTURE_EDIT), after);
+    return this.vehicleManagement.listCaptures(tenantId, identity, permissions.includes(TenantPermission.VEHICLE_CAPTURE_EDIT), after, filter);
+  }
+
+  async saveDocuments(identity: AuthenticatedIdentity, tenantId: string, caseId: string, revision: number, documents: VehicleDocumentReceipt[]) {
+    await this.assertGestor(identity, tenantId);
+    return this.vehicleManagement.saveDocuments(tenantId, caseId, revision, documents, identity);
+  }
+
+  async assignmentHistory(identity: AuthenticatedIdentity, tenantId: string, caseId: string) {
+    await this.assertPermission(identity, tenantId, TenantPermission.VEHICLE_CAPTURE_READ);
+    return this.vehicleManagement.assignmentHistory(tenantId, caseId, identity);
   }
 
   async findCapture(identity: AuthenticatedIdentity, tenantId: string, caseId: string) {

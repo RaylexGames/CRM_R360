@@ -15,7 +15,12 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { vehicleManagementCaptureSchema } from "@r360/shared";
+import {
+  vehicleDocumentChecklistSchema,
+  vehicleManagementCaptureSchema,
+  vehicleManagementReferenceSchema,
+  vehicleManagementTraySchema,
+} from "@r360/shared";
 import { z } from "zod";
 import { OidcAccessGuard, type AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
 import { VehicleManagementAccessService } from "./vehicle-management-access.service.js";
@@ -29,6 +34,7 @@ const correctionSchema = z.strictObject({
 
 const claimSchema = z.strictObject({ revision });
 const releaseSchema = z.strictObject({ revision, reason: z.string().trim().min(1).max(500) });
+const documentsSchema = z.strictObject({ revision, documents: vehicleDocumentChecklistSchema });
 
 function validated<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
   const result = schema.safeParse(input);
@@ -64,10 +70,16 @@ export class VehicleManagementController {
     @Req() request: { identity: AuthenticatedIdentity },
     @Param("tenantId") tenantId: string,
     @Query("after") after: unknown,
+    @Query("bandeja") tray: unknown,
+    @Query("referencia") reference: unknown,
   ) {
     const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
     const cursor = validated(uuid.optional(), after, "El cursor debe ser un UUID.");
-    return this.access.listCaptures(request.identity, accountId, cursor);
+    const filter = {
+      tray: validated(vehicleManagementTraySchema.optional(), tray, "Elige una bandeja válida."),
+      reference: validated(vehicleManagementReferenceSchema.optional(), reference, "Escribe un folio o identificador válido."),
+    };
+    return this.access.listCaptures(request.identity, accountId, cursor, filter);
   }
 
   @Get(":caseId")
@@ -82,6 +94,20 @@ export class VehicleManagementController {
     const capture = await this.access.findCapture(request.identity, accountId, id);
     if (!capture) throw new NotFoundException("No se encontró la captura en esta cuenta.");
     return capture;
+  }
+
+  @Get(":caseId/historial")
+  @Header("Cache-Control", "no-store")
+  async history(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Param("caseId") caseId: string,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
+    const history = await this.access.assignmentHistory(request.identity, accountId, id);
+    if (!history) throw new NotFoundException("No se encontró la captura en esta cuenta.");
+    return history;
   }
 
   @Post(":caseId/tomar")
@@ -112,6 +138,20 @@ export class VehicleManagementController {
     const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
     const { revision, reason } = validated(releaseSchema, input, "Indica la revisión y el motivo de devolución.");
     return this.access.releaseCapture(request.identity, accountId, id, revision, reason);
+  }
+
+  @Patch(":caseId/documentos")
+  @Header("Cache-Control", "no-store")
+  saveDocuments(
+    @Req() request: { identity: AuthenticatedIdentity },
+    @Param("tenantId") tenantId: string,
+    @Param("caseId") caseId: string,
+    @Body() input: unknown,
+  ) {
+    const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
+    const id = validated(uuid, caseId, "El identificador de expediente debe ser un UUID.");
+    const { revision, documents } = validated(documentsSchema, input, "Revisa los documentos y sus observaciones.");
+    return this.access.saveDocuments(request.identity, accountId, id, revision, documents);
   }
 
   @Patch(":caseId")

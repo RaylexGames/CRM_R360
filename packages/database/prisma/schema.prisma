@@ -13,6 +13,7 @@ model Tenant {
   slug      String   @unique
   cases     Case[]
   memberships TenantMembership[]
+  vehicleManagementFolioCounters VehicleManagementFolioCounter[]
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("tenants")
@@ -37,6 +38,7 @@ model Case {
 model VehicleManagementCapture {
   tenantId      String   @map("tenant_id") @db.Uuid
   caseId        String   @map("case_id") @db.Uuid
+  folio         String   @default("")
   clientName    String   @map("client_name")
   reporterPhone String   @map("reporter_phone")
   reporterName  String?  @map("reporter_name")
@@ -51,6 +53,8 @@ model VehicleManagementCapture {
   ownerName     String?  @map("owner_name")
   entity        String
   procedures    String[]
+  documents     Json     @default("[]")
+  documentsUpdatedAt DateTime? @map("documents_updated_at") @db.Timestamptz(3)
   revision      Int      @default(0)
   ownerIssuer   String?  @map("owner_issuer")
   ownerSubject  String?  @map("owner_subject")
@@ -59,7 +63,18 @@ model VehicleManagementCapture {
   case          Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
 
   @@id([tenantId, caseId])
+  @@unique([tenantId, folio])
   @@map("vehicle_management_captures")
+}
+
+model VehicleManagementFolioCounter {
+  tenantId   String @map("tenant_id") @db.Uuid
+  year       Int
+  lastNumber Int    @map("last_number")
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, year])
+  @@map("vehicle_management_folio_counters")
 }
 
 enum TenantPermission {

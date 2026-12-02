@@ -39,9 +39,12 @@ async function proxy(request: Request, { params }: Context) {
   const id = z.uuid().safeParse(parts[0]);
   const isCollection = parts.length === 0;
   const isDetail = parts.length === 1 && id.success;
-  const action = parts.length === 2 && id.success && (parts[1] === "tomar" || parts[1] === "devolver")
-    ? parts[1] : undefined;
-  const validPath = method === "POST" ? isCollection || Boolean(action) : isCollection ? method === "GET" : isDetail;
+  const detailAction = parts.length === 2 && id.success ? parts[1] : undefined;
+  const action = method === "GET" && detailAction === "historial" ||
+    method === "PATCH" && detailAction === "documentos" ||
+    method === "POST" && (detailAction === "tomar" || detailAction === "devolver")
+    ? detailAction : undefined;
+  const validPath = Boolean(action) || (method === "POST" ? isCollection : isCollection ? method === "GET" : isDetail);
   if (!validPath) {
     return new Response(null, { status: 404, headers: cacheHeaders });
   }
@@ -59,9 +62,12 @@ async function proxy(request: Request, { params }: Context) {
   const path = `/api/v1/cuentas/${settings.tenantId}/gestoria/capturas`;
   const url = new URL(id.success ? `${path}/${id.data}${action ? `/${action}` : ""}` : path, base);
   if (method === "GET" && isCollection) {
-    const cursors = new URL(request.url).searchParams.getAll("after");
-    if (cursors.length > 1) return new Response(null, { status: 400, headers: cacheHeaders });
-    if (cursors.length === 1) url.searchParams.set("after", cursors[0]);
+    const query = new URL(request.url).searchParams;
+    for (const key of ["after", "bandeja", "referencia"]) {
+      const values = query.getAll(key);
+      if (values.length > 1) return new Response(null, { status: 400, headers: cacheHeaders });
+      if (values.length === 1) url.searchParams.set(key, values[0]);
+    }
   }
   try {
     const result = await fetch(url, {

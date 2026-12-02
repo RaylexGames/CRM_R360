@@ -98,9 +98,33 @@ export const vehicleManagementCaptureSchema = z.object({
 
 export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSchema>;
 
+export const vehicleManagementFolioSchema = z.string().regex(/^GV-[0-9]{4}-[0-9]{7,10}$/);
+export const vehicleManagementReferenceSchema = z.string().trim().toUpperCase()
+  .pipe(z.union([vehicleManagementFolioSchema, z.uuid()]));
+export const vehicleManagementTraySchema = z.enum(["mis", "comun"]);
+
+// GESTORIA!A38:A46 y B37:E37.
+export const vehicleDocumentKinds = [
+  "factura", "carta_factura", "pedimento", "identificacion", "domicilio",
+  "tarjeta_circulacion", "tenencia", "contrato_venta", "otros",
+] as const;
+export const vehicleDocumentReceiptSchema = z.strictObject({
+  kind: z.enum(vehicleDocumentKinds),
+  status: z.enum(["original", "copia", "sin_entregar"]),
+  notes: z.string().trim().max(500),
+}).refine(({ kind, status, notes }) => status === "sin_entregar" ||
+  (kind !== "identificacion" && kind !== "tenencia") || notes.length > 0, {
+  path: ["notes"], message: "Indica el documento recibido o los años de tenencia en observaciones.",
+});
+export const vehicleDocumentChecklistSchema = z.array(vehicleDocumentReceiptSchema).max(vehicleDocumentKinds.length)
+  .refine((entries) => new Set(entries.map(({ kind }) => kind)).size === entries.length,
+    "Cada tipo de documento debe aparecer una sola vez.");
+export type VehicleDocumentReceipt = z.infer<typeof vehicleDocumentReceiptSchema>;
+
 export const vehicleManagementCapturePageSchema = z.object({
   items: z.array(z.object({
     caseId: z.uuid(),
+    folio: vehicleManagementFolioSchema.optional(),
     clientName: z.string().nullable(),
     entity: z.string(),
     procedures: z.array(z.string()),
@@ -111,3 +135,12 @@ export const vehicleManagementCapturePageSchema = z.object({
 });
 
 export type VehicleManagementCapturePage = z.infer<typeof vehicleManagementCapturePageSchema>;
+
+export const vehicleManagementAssignmentHistorySchema = z.array(z.object({
+  action: z.enum(["CLAIMED", "RELEASED"]),
+  date: z.iso.datetime(),
+  ownAction: z.boolean(),
+  reason: z.string().nullable(),
+}));
+
+export type VehicleManagementAssignmentHistory = z.infer<typeof vehicleManagementAssignmentHistorySchema>;

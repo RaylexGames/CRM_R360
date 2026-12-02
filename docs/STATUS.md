@@ -123,3 +123,9 @@ Pasaron el lint, la compilación de API y web, la validación de Compose, tres p
 Gestoría Vehicular quedó disponible por HTTPS en el ambiente de validación de AWS México Central. La web y la API ejecutan la versión `316fad9` y el cliente de Cognito tiene habilitado el scope de Gestoría. El operador confirmó desde otro equipo que pudo iniciar sesión con su cuenta de prueba y que se mostraron el formulario y la bandeja autorizada. La bandeja respondió sin expedientes. [R360 Validación](https://validacion.r360legal.mx/gestoria)
 
 La siguiente comprobación en AWS es guardar una captura ficticia, volver a consultarla y verificar su toma desde la bandeja común.
+
+### Alta rápida, bandeja y recepción documental
+
+La vista autenticada separa el alta, la bandeja y el detalle. Al guardar se asigna un folio por cuenta y año con corte en Ciudad de México. La migración asigna folios a las capturas existentes según su fecha de apertura. La bandeja se puede filtrar por disponibilidad y buscar por folio o UUID. El gestor responsable registra cómo recibió cada documento y puede seguir la toma y devolución. [Campos por etapa y prueba operativa](CAMPOS-GESTORIA.md)
+
+Se verificaron localmente el recorrido con dos gestores en Chromium de escritorio y móvil, el acceso mediante la API protegida y la persistencia en PostgreSQL 17. La prueba de actualización cubrió el cambio de año de Ciudad de México y la creación desde el rol existente de la API sin permisos sobre el contador. El entorno local devolvió HTTP 403 al descargar el motor nativo de Prisma. Se generó el cliente con el generador empaquetado y se ejecutó la migración en PostgreSQL. Falta aplicar esta versión y realizar la comprobación con Cognito real en AWS.

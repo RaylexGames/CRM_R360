@@ -7,7 +7,12 @@ export const healthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
 export {
+  vehicleDocumentChecklistSchema,
+  vehicleDocumentKinds,
+  type VehicleDocumentReceipt,
   vehicleManagementCaptureSchema,
+  vehicleManagementAssignmentHistorySchema,
+  type VehicleManagementAssignmentHistory,
   vehicleManagementCapturePageSchema,
   type VehicleManagementCapturePage,
   type VehicleManagementCapture,
@@ -15,6 +20,8 @@ export {
   vehicleManagementPaymentSources,
   vehicleManagementPhoneSchema,
   vehicleManagementProceduresSchema,
+  vehicleManagementReferenceSchema,
+  vehicleManagementTraySchema,
   vehicleManagementVehicleSchema,
   vehicleProcedureStates,
   vehicleProcedureTypes,

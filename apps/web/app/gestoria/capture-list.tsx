@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { vehicleManagementCapturePageSchema, type VehicleManagementCapturePage } from "@r360/shared";
+import { useEffect, useState, type FormEvent } from "react";
+import { vehicleManagementCapturePageSchema, vehicleManagementReferenceSchema, type VehicleManagementCapturePage } from "@r360/shared";
 
-const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
+const trays = [
+  { value: "", label: "Todos" },
+  { value: "mis", label: "Mis expedientes" },
+  { value: "comun", label: "Disponibles" },
+];
 
 type ListResult = {
-  cursor: string | null;
+  query: string;
   version: number;
 } & ({ page: VehicleManagementCapturePage } | { error: string });
 
@@ -17,12 +22,21 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
   onOpen: (id: string, claimRevision?: number) => Promise<void>;
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
+  const [tray, setTray] = useState("");
+  const [reference, setReference] = useState("");
+  const [draft, setDraft] = useState("");
+  const [inputError, setInputError] = useState<string>();
   const [result, setResult] = useState<ListResult>();
-  const current = result?.cursor === cursor && result.version === version ? result : undefined;
+  const params = new URLSearchParams();
+  if (cursor) params.set("after", cursor);
+  if (tray) params.set("bandeja", tray);
+  if (reference) params.set("referencia", reference);
+  const query = params.toString();
+  const current = result?.query === query && result.version === version ? result : undefined;
 
   useEffect(() => {
     const abort = new AbortController();
-    const path = cursor ? `${resource}?after=${encodeURIComponent(cursor)}` : resource;
+    const path = query ? `${resource}?${query}` : resource;
     async function load() {
       try {
         const response = await fetch(path, { cache: "no-store", signal: abort.signal });
@@ -30,10 +44,10 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
         if (response.status === 403) throw new Error("Tu cuenta no tiene permiso para consultar expedientes.");
         if (!response.ok) throw new Error("No se pudieron cargar los expedientes.");
         const page = vehicleManagementCapturePageSchema.parse(await response.json());
-        if (!abort.signal.aborted) setResult({ cursor, version, page });
+        if (!abort.signal.aborted) setResult({ query, version, page });
       } catch (error) {
         if (!abort.signal.aborted) setResult({
-          cursor,
+          query,
           version,
           error: error instanceof Error && !(error instanceof TypeError) && error.name !== "ZodError"
             ? error.message : "No se pudieron cargar los expedientes.",
@@ -42,20 +56,60 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
     }
     void load();
     return () => abort.abort();
-  }, [cursor, resource, version]);
+  }, [query, resource, version]);
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = draft.trim();
+    const parsed = vehicleManagementReferenceSchema.safeParse(value);
+    if (value && !parsed.success) {
+      setInputError("Escribe un folio completo, como GV-2026-0000001, o un identificador de expediente.");
+      return;
+    }
+    setInputError(undefined);
+    setReference(parsed.success ? parsed.data : "");
+    setCursor(null);
+  }
 
   const page = current && "page" in current ? current.page : undefined;
   return (
     <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="capture-list-title">
       <h2 id="capture-list-title" className="text-xl font-semibold">Expedientes de Gestoría</h2>
-      {!current && <p role="status" className="mt-2">Cargando expedientes…</p>}
+      <form method="dialog" onSubmit={search} className="mt-4 flex flex-wrap items-end gap-2">
+        <label className="min-w-52 flex-1">Folio o identificador del expediente
+          <input value={draft} autoComplete="off" maxLength={36} onChange={(event) => {
+            setDraft(event.target.value);
+            setInputError(undefined);
+          }} aria-invalid={Boolean(inputError)} className="mt-1 w-full rounded-lg border border-slate-400 px-3 py-2" />
+        </label>
+        <button disabled={disabled} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900" type="submit">Buscar</button>
+        {reference && <button disabled={disabled} className="px-2 py-2 font-semibold text-teal-900 underline" type="button" onClick={() => {
+          setDraft("");
+          setReference("");
+          setInputError(undefined);
+          setCursor(null);
+        }}>Limpiar búsqueda</button>}
+      </form>
+      {inputError && <p role="alert" className="mt-2 text-sm text-red-800">{inputError}</p>}
+      <div role="group" aria-label="Bandeja de expedientes" className="mt-4 flex flex-wrap gap-2">
+        {trays.map(({ value, label }) => (
+          <button key={value} type="button" aria-pressed={tray === value} disabled={disabled}
+            className={`rounded-full border border-teal-800 px-3 py-1.5 text-sm font-semibold ${tray === value ? "bg-teal-800 text-white" : "text-teal-900"}`}
+            onClick={() => {
+              setTray(value);
+              setCursor(null);
+            }}>{label}</button>
+        ))}
+      </div>
+      {!current && <p role="status" className="mt-3">Cargando expedientes…</p>}
       {current && "error" in current && <p role="alert" className="mt-2 text-red-800">{current.error}</p>}
-      {page?.items.length === 0 && <p className="mt-2">No hay expedientes en esta página.</p>}
+      {page?.items.length === 0 && <p className="mt-3">{reference ? "No se encontró ese expediente en la bandeja seleccionada." : "No hay expedientes en esta bandeja."}</p>}
       {page && page.items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-200">
           {page.items.map((item) => (
             <li key={item.caseId} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
+                <p className="break-all text-xs font-semibold tracking-wide text-teal-900">{item.folio ?? item.caseId}</p>
                 <p className="break-words font-semibold">{item.clientName ?? "Disponible en la bandeja común"}</p>
                 <p className="text-sm text-slate-700">
                   {item.entity} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
@@ -63,7 +117,7 @@ export function CaptureList({ resource, version, disabled, onOpen }: {
                 <p className="text-sm text-slate-700">{item.procedures.join(", ")}</p>
               </div>
               <button type="button" disabled={disabled} onClick={() => void onOpen(item.caseId, item.clientName === null ? item.revision : undefined)}
-                aria-label={item.clientName === null ? `Tomar expediente ${item.caseId}` : `Abrir expediente de ${item.clientName}, ${item.caseId}`}
+                aria-label={item.clientName === null ? `Tomar expediente ${item.folio ?? item.caseId}` : `Abrir expediente de ${item.clientName}, ${item.folio ?? item.caseId}`}
                 className="rounded-lg border border-teal-800 px-3 py-2 font-semibold text-teal-900 disabled:opacity-60">
                 {item.clientName === null ? "Tomar expediente" : "Abrir expediente"}
               </button>

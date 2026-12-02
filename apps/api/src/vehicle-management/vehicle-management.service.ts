@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { CaseService as CaseServiceKind, Prisma } from "@r360/database";
-import { vehicleManagementCaptureSchema, type VehicleManagementCapturePage } from "@r360/shared";
+import {
+  vehicleManagementCaptureSchema,
+  type vehicleManagementTraySchema,
+  type VehicleDocumentReceipt,
+  type VehicleManagementCapturePage,
+  type VehicleManagementAssignmentHistory,
+} from "@r360/shared";
 import { z } from "zod";
 import { DatabaseService } from "../database.module.js";
 import { CaseService } from "../cases/case.service.js";
@@ -10,6 +16,7 @@ const captureOmit = { creationFingerprint: true, ownerIssuer: true, ownerSubject
 const unassigned = { ownerIssuer: null, ownerSubject: null };
 
 type Actor = { issuer: string; subject: string };
+export type CaptureListFilter = { tray?: z.infer<typeof vehicleManagementTraySchema>; reference?: string };
 
 function owner(actor: Actor) {
   return { ownerIssuer: actor.issuer, ownerSubject: actor.subject };
@@ -87,10 +94,31 @@ export class VehicleManagementService {
         const { creationFingerprint: original, ...capture } = existing.vehicleManagementCapture;
         if ((original ?? fingerprint(capture)) === creationFingerprint) {
           // El permiso de crear por sí solo no permite consultar correcciones ajenas.
-          return { ...existing, vehicleManagementCapture: { ...capture, ...detail, revision: 0 } };
+          return {
+            ...existing,
+            vehicleManagementCapture: { ...capture, ...detail, documents: [], documentsUpdatedAt: null, revision: 0 },
+          };
         }
       }
       throw new ConflictException("El identificador de guardado ya se usó para otro expediente o datos distintos.");
+    }
+  }
+
+  async saveDocuments(tenantId: string, caseId: string, revision: number, documents: VehicleDocumentReceipt[], actor: Actor) {
+    const client = this.database.client.vehicleManagementCapture;
+    const where = { tenantId_caseId: { tenantId, caseId }, ...owner(actor) };
+    const current = await client.findUnique({ where, select: { caseId: true } });
+    if (!current) throw new NotFoundException("No se encontró la captura en esta cuenta.");
+
+    try {
+      return await client.update({
+        where: { ...where, revision },
+        data: { documents, documentsUpdatedAt: new Date(), revision: { increment: 1 } },
+        omit: captureOmit,
+      });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2025") throw error;
+      throw new ConflictException("El expediente cambió. Consulta la versión más reciente antes de registrar documentos.");
     }
   }
 
@@ -155,13 +183,37 @@ export class VehicleManagementService {
     });
   }
 
-  async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string): Promise<VehicleManagementCapturePage> {
+  async assignmentHistory(tenantId: string, caseId: string, actor: Actor): Promise<VehicleManagementAssignmentHistory | null> {
+    const events = await this.database.client.vehicleCaptureAssignmentEvent.findMany({
+      where: { tenantId, caseId, capture: owner(actor) },
+      select: { action: true, createdAt: true, reason: true, actorIssuer: true, actorSubject: true },
+      orderBy: { id: "desc" },
+      take: 20,
+    });
+    // Toda toma válida guarda un evento en la misma transacción que asigna al responsable.
+    if (events.length === 0) return null;
+
+    return events.map((event) => ({
+      action: event.action,
+      date: event.createdAt.toISOString(),
+      ownAction: event.actorIssuer === actor.issuer && event.actorSubject === actor.subject,
+      reason: event.reason,
+    }));
+  }
+
+  async listCaptures(tenantId: string, actor: Actor, includePool: boolean, after?: string, filter: CaptureListFilter = {}): Promise<VehicleManagementCapturePage> {
     const pageSize = 20;
+    if (filter.tray === "comun" && !includePool) return { items: [], nextCursor: null };
+    const visibility: Prisma.VehicleManagementCaptureWhereInput[] = filter.tray === "comun" ? [unassigned] : [owner(actor)];
+    if (!filter.tray && includePool) visibility.push(unassigned);
+    const reference = filter.reference;
+    const byFolio = reference?.startsWith("GV-");
     const rows = await this.database.client.case.findMany({
       where: {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
-        vehicleManagementCapture: { is: { OR: includePool ? [owner(actor), unassigned] : [owner(actor)] } },
+        ...(reference && !byFolio ? { id: reference.toLowerCase() } : {}),
+        vehicleManagementCapture: { is: { OR: visibility, ...(byFolio ? { folio: reference } : {}) } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(after ? { cursor: { tenantId_id: { tenantId, id: after } }, skip: 1 } : {}),
@@ -169,13 +221,14 @@ export class VehicleManagementService {
       select: {
         id: true,
         createdAt: true,
-        vehicleManagementCapture: { select: { clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true } },
+        vehicleManagementCapture: { select: { folio: true, clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true } },
       },
     });
     const page = rows.slice(0, pageSize);
     return {
       items: page.flatMap(({ id, createdAt, vehicleManagementCapture: capture }) => capture ? [{
         caseId: id,
+        folio: capture.folio,
         createdAt: createdAt.toISOString(),
         clientName: capture.ownerIssuer === null ? null : capture.clientName,
         entity: capture.entity,

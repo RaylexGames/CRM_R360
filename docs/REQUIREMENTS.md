@@ -11,17 +11,17 @@
 
 ## Gestoría Vehicular
 
-Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación describe qué debe poder verificarse en cada entrega.
+Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación describe qué debe poder verificarse en cada entrega. [Campos por etapa](CAMPOS-GESTORIA.md)
 
 | ID | Fuente | Requisito y aceptación | Estado |
 | --- | --- | --- | --- |
-| GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Captura y persistencia de nombre y correo del reportante, teléfono de 10 dígitos, origen de pago y observaciones. Pendientes el catálogo de clientes corporativos y el folio operativo. |
+| GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Captura y persistencia de nombre y correo del reportante, teléfono de 10 dígitos, origen de pago y observaciones. La bandeja muestra fecha de alta y folio automático, con búsqueda exacta. Pendientes el catálogo de clientes corporativos y los identificadores de cliente. |
 | GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. El responsable del proyecto confirmó que un gestor puede crear y administrar varios trámites. Municipio, catálogo de gestores y reasignación de gestor (C25 de la copia recibida) pendientes. |
 | GV-03 | A28:B34 | Capturar serie o VIN obligatorio y placa opcional, marca, modelo, año y propietario. | Captura y persistencia de VIN, placa, marca, modelo, año y propietario. Las dos filas de propietario se representan con un campo mientras se confirma si son equivalentes. |
-| GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | Pendiente. |
-| GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | Catálogo de 10 estados implementado. Transiciones e historial pendientes. |
+| GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | El gestor responsable puede guardar las nueve categorías con estado y observación. Pendientes la carga de archivos y el comprobante de depósito. |
+| GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | Catálogo de 10 estados implementado. El responsable actual puede consultar la toma y devolución del expediente, con fecha y motivo de devolución. Quedan pendientes las transiciones, el historial de las demás operaciones y la identificación nominal de los actores. |
 | GV-06 | A51:C58 | Registrar costos gubernamentales, honorarios, anticipos, saldo, método, fecha y factura. | Pendiente de reglas de cálculo, captura y permisos. |
-| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | El API aplica permisos de alta, consulta y corrección. La bandeja utiliza el permiso de consulta de la cuenta. Falta definir la visibilidad por expediente y los límites de cada perfil. [Matriz](ACCESS-MATRIX.md) |
+| GV-07 | A67:A71, contrato A.1 y A.2 | Administrador, Supervisor, Gestor y Cliente–Usuario con visibilidad y acciones por cuenta. | El API aplica permisos de alta, consulta y corrección. La bandeja común requiere permisos de consulta y edición. El detalle, la corrección y el registro documental corresponden al gestor responsable. Pendientes los límites de Supervisión y Cliente–Usuario. [Matriz](ACCESS-MATRIX.md) |
 
 ## Asistencia Legal Automovilística
 
