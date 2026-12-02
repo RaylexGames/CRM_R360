@@ -28,6 +28,7 @@ export class OidcAccessGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const issuer = this.config.OIDC_ISSUER;
     const audience = this.config.OIDC_API_AUDIENCE;
+    const cognitoScope = this.config.OIDC_COGNITO_SCOPE;
     if (!this.keys || !issuer || !audience) {
       throw new ServiceUnavailableException("El acceso a expedientes aún no está configurado.");
     }
@@ -39,14 +40,21 @@ export class OidcAccessGuard implements CanActivate {
     try {
       const { payload, protectedHeader } = await jwtVerify(token, this.keys, {
         issuer,
-        audience,
+        audience: cognitoScope ? undefined : audience,
         algorithms: ["RS256"],
         requiredClaims: ["exp", "sub"],
       });
-      // JWT de acceso RFC 9068 o token de acceso Cognito con audiencia vinculada a la API.
-      if (!(protectedHeader.typ?.toLowerCase() === "at+jwt" || payload.token_use === "access") || !payload.sub) {
+      if (cognitoScope) {
+        const intendedAudience = payload.aud === undefined || payload.aud === audience ||
+          (Array.isArray(payload.aud) && payload.aud.includes(audience));
+        if (payload.token_use !== "access" || payload.client_id !== this.config.OIDC_COGNITO_CLIENT_ID ||
+            typeof payload.scope !== "string" || !payload.scope.split(" ").includes(cognitoScope) || !intendedAudience) {
+          throw new Error("Token de acceso de Cognito inválido");
+        }
+      } else if (!(protectedHeader.typ?.toLowerCase() === "at+jwt" || payload.token_use === "access")) {
         throw new Error("Token de acceso inválido");
       }
+      if (!payload.sub) throw new Error("El token no identifica al usuario");
       request.identity = { issuer, subject: payload.sub };
       return true;
     } catch {

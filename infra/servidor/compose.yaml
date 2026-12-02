@@ -27,6 +27,7 @@ services:
       R360_OIDC_CLIENT_ID: ${R360_OIDC_CLIENT_ID:?Define el cliente Cognito}
       R360_OIDC_CLIENT_SECRET: ${R360_OIDC_CLIENT_SECRET:?Configura el secreto del cliente}
       R360_OIDC_API_AUDIENCE: ${R360_OIDC_API_AUDIENCE:?Define la audiencia de la API}
+      R360_OIDC_COGNITO_SCOPE: ${R360_OIDC_COGNITO_SCOPE:-}
       R360_GESTORIA_TENANT_ID: ${R360_GESTORIA_TENANT_ID:?Define la cuenta de Gestoría}
       R360_WEB_SESSION_KEY: ${R360_WEB_SESSION_KEY:?Configura la clave de sesión}
     depends_on:
@@ -43,6 +44,8 @@ services:
       OIDC_ISSUER: ${R360_OIDC_ISSUER:?Define el emisor Cognito}
       OIDC_JWKS_URL: ${R360_OIDC_JWKS_URL:?Define la URL de claves del emisor}
       OIDC_API_AUDIENCE: ${R360_OIDC_API_AUDIENCE:?Define la audiencia de la API}
+      OIDC_COGNITO_CLIENT_ID: ${R360_OIDC_CLIENT_ID:?Define el cliente Cognito}
+      OIDC_COGNITO_SCOPE: ${R360_OIDC_COGNITO_SCOPE:-}
     volumes: &postgres_ca
       - ${R360_POSTGRES_CA_FILE:?Define la ruta del certificado CA}:/run/r360/postgres-ca.pem:ro
     healthcheck:

@@ -6,6 +6,7 @@
 - Configuración de TLS para el motor nativo de Prisma con el paquete CA de RDS.
 - Registro del paso y código de error de inicio de sesión en el servidor web.
 - Canje del código de Cognito según el flujo documentado con PKCE y registro de una referencia para identificar códigos repetidos.
+- Autorización de Gestoría con un scope de recursos Cognito y verificación del cliente que recibió el token.
 
 ## Mes 1 · Toma y devolución de expedientes
 

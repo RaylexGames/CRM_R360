@@ -17,8 +17,11 @@ const settingsSchema = z.object({
   clientId: z.string().min(1),
   clientSecret: z.string().min(1),
   audience: z.url({ protocol: /^https$/ }),
+  cognitoScope: z.string().regex(/^\S+$/).optional(),
   tenantId: z.uuid(),
   secret: z.string().regex(/^[0-9a-f]{64}$/i),
+}).refine((settings) => !settings.cognitoScope || settings.cognitoScope.startsWith(`${settings.audience}/`), {
+  path: ["cognitoScope"], message: "El scope de Cognito debe corresponder a la API.",
 });
 
 export function webAuthSettings() {
@@ -29,6 +32,7 @@ export function webAuthSettings() {
     clientId: process.env.R360_OIDC_CLIENT_ID,
     clientSecret: process.env.R360_OIDC_CLIENT_SECRET,
     audience: process.env.R360_OIDC_API_AUDIENCE,
+    cognitoScope: process.env.R360_OIDC_COGNITO_SCOPE || undefined,
     tenantId: process.env.R360_GESTORIA_TENANT_ID,
     secret: process.env.R360_WEB_SESSION_KEY,
   });
@@ -148,8 +152,9 @@ export async function beginSignIn(settings: WebAuthSettings) {
   };
   const url = oidc.buildAuthorizationUrl(configuration, {
     redirect_uri: new URL("/auth/callback", settings.origin).href,
-    scope: "openid",
-    resource: settings.audience,
+    ...(settings.cognitoScope ? { scope: `openid ${settings.cognitoScope}` } : {
+      scope: "openid", resource: settings.audience,
+    }),
     state: transaction.state,
     nonce: transaction.nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
