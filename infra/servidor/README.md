@@ -23,3 +23,11 @@ docker compose --env-file .env up -d --wait
 ```
 
 Antes de abrir el acceso, comprobar por HTTPS la portada, el manifiesto, la sesión real de Cognito y el recorrido de Gestoría con datos sintéticos. Registrar el resultado y seguir la [guía de producción](../PRODUCCION.md) para la promoción y recuperación. La PWA de esta versión usa una cuenta de Gestoría configurada por entorno.
+
+## Actualizar validación con Gestoría y Cabina
+
+El [script de validación](desplegar-validacion-cabina.sh) despliega la revisión `c2448a7` en la EC2 existente de `validacion.r360legal.mx`. Detecta el proyecto Compose por las etiquetas de sus contenedores, valida el entorno activo y comprueba el archivo fuente antes de compilar. Aplica las migraciones después de probar la restauración de un respaldo de RDS en PostgreSQL aislado. Si falla la verificación de los nuevos contenedores, restaura las imágenes anteriores. Las migraciones aditivas aplicadas quedan registradas en RDS.
+
+Ejecutar el script como administrador desde Session Manager. Para que el despliegue continúe si se cierra la sesión, ejecutar el script mediante una unidad transitoria de systemd y seguir su salida en el diario. El resultado exitoso muestra **GESTORÍA Y CABINA PUBLICADAS EN VALIDACIÓN**, la revisión y la ruta privada del respaldo.
+
+Para habilitar Cabina en la membresía activa de una persona de prueba, ejecutar el mismo script con `acceso SUB`. El `sub` se copia de los atributos del usuario en el grupo de Cognito de validación. El script agrega los tres permisos del módulo a esa membresía y conserva los permisos presentes. Refrescar `/asistencia` con esa cuenta y comprobar la bandeja.
