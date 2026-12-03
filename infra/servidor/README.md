@@ -31,3 +31,7 @@ El [script de validación](desplegar-validacion-cabina.sh) despliega la revisió
 Ejecutar el script como administrador desde Session Manager. Para que el despliegue continúe si se cierra la sesión, ejecutar el script mediante una unidad transitoria de systemd y seguir su salida en el diario. El resultado exitoso muestra **GESTORÍA Y CABINA PUBLICADAS EN VALIDACIÓN**, la revisión y la ruta privada del respaldo.
 
 Para habilitar Cabina en la membresía activa de una persona de prueba, ejecutar el mismo script con `acceso SUB`. El `sub` se copia de los atributos del usuario en el grupo de Cognito de validación. El script agrega los tres permisos del módulo a esa membresía y conserva los permisos presentes. Refrescar `/asistencia` con esa cuenta y comprobar la bandeja.
+
+## Dar de alta a un cliente de prueba
+
+Crear el usuario con su correo en el grupo de Cognito que usa la web de validación. Copiar el atributo `sub` del usuario recién creado y ejecutar el script con `alta-cliente SUB` desde Session Manager. La membresía queda activa en la cuenta del ambiente con los ocho permisos actuales de Gestoría y Cabina. El script deja intacta una membresía existente y reconoce como completado el reintento de un alta con los ocho permisos activos.
