@@ -16,8 +16,8 @@ case "$r360_mode" in
 esac
 
 r360_domain=validacion.r360legal.mx
-r360_sha=c2448a7f2dba43555396b13d9d55e31e76014228
-r360_archive_sha=254f072c58da96244abb231438ab9183c0d34cf232e1c35dfe65974ccab67d82
+r360_sha=893f13328ef233d9038e14e60c06788e67daaf75
+r360_archive_sha=466809eb574ebf6802aeb72a17fbc9a2e99c77ca55d6052326fe7b1b4def63b2
 r360_pg=postgres:17-alpine
 r360_state=/var/lib/r360/despliegues
 
