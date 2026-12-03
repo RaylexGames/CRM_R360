@@ -6,13 +6,13 @@ r360_mode=${1:-desplegar}
 r360_subject=${2:-}
 case "$r360_mode" in
   desplegar) [[ $# -le 1 ]] || exit 2 ;;
-  acceso)
+  acceso|alta-cliente)
     if [[ $# -ne 2 || ! "$r360_subject" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
       echo 'Indica el sub de Cognito de la cuenta de prueba.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Uso: desplegar-validacion.sh [desplegar | acceso SUB]' >&2; exit 2 ;;
+  *) echo 'Uso: desplegar-validacion.sh [desplegar | acceso SUB | alta-cliente SUB]' >&2; exit 2 ;;
 esac
 
 r360_domain=validacion.r360legal.mx
@@ -231,14 +231,7 @@ r360_ca=$(<"$r360_tmp/postgres-ca")
 r360_pg_connection=(--env-file "$r360_tmp/postgres.env"
   --mount "type=bind,source=$r360_ca,target=/run/r360/postgres-ca.pem,readonly")
 
-if [[ "$r360_mode" == acceso ]]; then
-  r360_stage='habilitar Cabina para la membresía de prueba'
-  for r360_service in api web; do
-    r360_running=$("${r360_compose[@]}" ps -q "$r360_service")
-    r360_running_sha=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$r360_running")
-    [[ "$r360_running_sha" == "$r360_sha" ]] ||
-      r360_fail 'Primero publica la versión de Gestoría y Cabina.'
-  done
+if [[ "$r360_mode" != desplegar ]]; then
   python3 - "$r360_tmp/compose.json" <<'R360_ACCOUNT' >"$r360_tmp/cuenta"
 import json
 import sys
@@ -249,9 +242,57 @@ print(web["R360_GESTORIA_TENANT_ID"])
 print(web["R360_OIDC_ISSUER"])
 R360_ACCOUNT
   mapfile -t r360_access <"$r360_tmp/cuenta"
-  docker run --rm -i "${r360_pg_connection[@]}" "$r360_pg" psql -XqAt -v ON_ERROR_STOP=1 \
-    -v "cuenta=${r360_access[0]}" -v "emisor=${r360_access[1]}" -v "sujeto=$r360_subject" \
-    >"$r360_release/acceso.log" 2>&1 <<'R360_CABINA'
+  r360_psql=(docker run --rm -i "${r360_pg_connection[@]}" "$r360_pg" psql -XqAt -v ON_ERROR_STOP=1
+    -v "cuenta=${r360_access[0]}" -v "emisor=${r360_access[1]}" -v "sujeto=$r360_subject")
+fi
+
+if [[ "$r360_mode" == alta-cliente ]]; then
+  r360_stage='dar de alta al cliente de prueba'
+  "${r360_psql[@]}" >"$r360_release/alta-cliente.log" 2>&1 <<'R360_CLIENTE'
+WITH requested(permissions) AS (
+  VALUES (ARRAY[
+    'VEHICLE_CAPTURE_CREATE', 'VEHICLE_CAPTURE_READ', 'VEHICLE_CAPTURE_EDIT',
+    'VEHICLE_CAPTURE_REVIEW', 'VEHICLE_CAPTURE_CLOSE',
+    'AUTOMOTIVE_ASSISTANCE_READ', 'AUTOMOTIVE_ASSISTANCE_CREATE', 'AUTOMOTIVE_ASSISTANCE_OPERATE'
+  ]::public."TenantPermission"[])
+),
+created AS (
+  INSERT INTO public.tenant_memberships (tenant_id, issuer, subject, active, permissions)
+  SELECT :'cuenta'::uuid, :'emisor', :'sujeto', true, permissions FROM requested
+  ON CONFLICT (tenant_id, issuer, subject) DO NOTHING
+  RETURNING 1
+)
+SELECT CASE
+  WHEN EXISTS (SELECT 1 FROM created) THEN 'created'
+  WHEN EXISTS (
+    SELECT 1 FROM public.tenant_memberships AS membership CROSS JOIN requested
+    WHERE membership.tenant_id = :'cuenta'::uuid
+      AND membership.issuer = :'emisor'
+      AND membership.subject = :'sujeto'
+      AND membership.active
+      AND membership.permissions @> requested.permissions
+  ) THEN 'already_active'
+  ELSE 'conflict'
+END;
+R360_CLIENTE
+  case "$(<"$r360_release/alta-cliente.log")" in
+    created|already_active)
+      printf 'CLIENTE DE PRUEBA HABILITADO\nhttps://%s/\n' "$r360_domain"
+      exit 0
+      ;;
+    *) r360_fail 'Este sub ya tiene una membresía con otra configuración. Usa el sub del usuario recién creado.' ;;
+  esac
+fi
+
+if [[ "$r360_mode" == acceso ]]; then
+  r360_stage='habilitar Cabina para la membresía de prueba'
+  for r360_service in api web; do
+    r360_running=$("${r360_compose[@]}" ps -q "$r360_service")
+    r360_running_sha=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$r360_running")
+    [[ "$r360_running_sha" == "$r360_sha" ]] ||
+      r360_fail 'Primero publica la versión de Gestoría y Cabina.'
+  done
+  "${r360_psql[@]}" >"$r360_release/acceso.log" 2>&1 <<'R360_CABINA'
 WITH granted(permission) AS (
   VALUES ('AUTOMOTIVE_ASSISTANCE_READ'::public."TenantPermission"),
          ('AUTOMOTIVE_ASSISTANCE_CREATE'::public."TenantPermission"),
