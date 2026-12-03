@@ -157,3 +157,9 @@ El módulo de Cabina abre desde el panel con una membresía autorizada. Registra
 Pasaron lint, tipos, compilación, 9 pruebas unitarias, 4 de integración con PostgreSQL 17 y 8 de Playwright. La integración verificó los recorridos presencial y por cita, reintentos de alta, actualización concurrente y aislamiento de cuentas. Un recorrido autenticado adicional en Chromium de escritorio y móvil comprobó el alta, la búsqueda por póliza, el turnado y la consulta con PostgreSQL bajo el rol limitado `r360_api`. Se aplicaron los SQL versionados en PostgreSQL 17 y se generó el cliente Prisma con su generador empaquetado debido al HTTP 403 de la descarga del motor nativo.
 
 La publicación en AWS y la habilitación de la membresía de prueba están pendientes. El directorio, los recordatorios y las actuaciones de Coordinación hasta el cierre aún se desarrollarán.
+
+## Cierre de sesión y nueva autenticación
+
+Cerrar sesión limpia las cookies de sesión y de inicio pendiente de R360. Al pulsar Iniciar sesión, la web pide una autenticación nueva mediante `prompt=login` en el inicio administrado de Cognito.
+
+Pasaron lint, compilación de Next.js con tipos y 11 pruebas unitarias. Chromium, con un proveedor OIDC simulado y PostgreSQL 17, comprobó el cierre, el rechazo de una consulta sin sesión y la solicitud de autenticación nueva aunque el navegador todavía conservaba la sesión del proveedor. La comprobación con el Cognito de AWS queda para la publicación en validación.
