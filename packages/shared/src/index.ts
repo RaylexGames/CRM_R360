@@ -46,3 +46,5 @@ export {
   type VehicleOperation,
   type VehicleOperationAction,
 } from "./vehicle-operation.js";
+
+export * from "./automotive-assistance.js";

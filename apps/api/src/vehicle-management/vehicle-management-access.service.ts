@@ -3,6 +3,7 @@ import { TenantPermission, type Prisma } from "@r360/database";
 import type { VehicleDocumentReceipt } from "@r360/shared";
 import { z } from "zod";
 import type { AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
+import { activeTenantPermissions } from "../auth/tenant-permissions.js";
 import { DatabaseService } from "../database.module.js";
 import { VehicleManagementService, type CaptureListFilter } from "./vehicle-management.service.js";
 
@@ -85,11 +86,6 @@ export class VehicleManagementAccessService {
   }
 
   private async readPermissions(identity: AuthenticatedIdentity, tenantId: string, client: Prisma.TransactionClient) {
-    const { issuer, subject } = identity;
-    const membership = await client.tenantMembership.findUnique({
-      where: { tenantId_issuer_subject: { tenantId: z.uuid().parse(tenantId), issuer, subject } },
-      select: { active: true, permissions: true },
-    });
-    return membership?.active ? membership.permissions : [];
+    return activeTenantPermissions(client, z.uuid().parse(tenantId), identity);
   }
 }

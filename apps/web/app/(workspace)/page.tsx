@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { gestoriaModule, modules, readWorkspace, type WorkspaceAccess } from "../../lib/workspace";
+import { readAssistance } from "../../lib/assistance";
+import { assistanceModule, gestoriaModule, modules, readWorkspace, type WorkspaceAccess } from "../../lib/workspace";
 import { WorkspaceIcon } from "./workspace-icons";
 
 const actions = {
@@ -18,7 +19,7 @@ const portfolio = [
 const date = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ auth?: string }> }) {
-  const [access, { auth }] = await Promise.all([readWorkspace(), searchParams]);
+  const [access, assistance, { auth }] = await Promise.all([readWorkspace(), readAssistance(), searchParams]);
   const gestoriaAction: { label: string; href?: string } = actions[access.status];
   const panel = access.status === "ready" ? access.panel : undefined;
   const counters = panel ? [
@@ -47,7 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
               <div className="flex items-start justify-between gap-2">
                 <span className="workspace-module-icon"><WorkspaceIcon name={module.id} className="size-6" /></span>
                 {module.id === "gestoria" && access.status === "ready" && <span className="workspace-tag workspace-tag-live">Disponible</span>}
-                {module.id === "asistencia" && <span className="workspace-tag workspace-tag-planned">En planeación</span>}
+                {module.id === "asistencia" && assistance.status === "ready" && <span className="workspace-tag workspace-tag-live">Disponible</span>}
               </div>
               <h3>{module.name}</h3>
               <p>{module.description}</p>
@@ -56,6 +57,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                   {gestoriaAction.label} <WorkspaceIcon name="arrow" className="size-4" />
                 </Link> : <span className="mt-4 block text-sm font-medium text-slate-600">{gestoriaAction.label}</span>
               )}
+              {module.id === "asistencia" && (assistance.status === "ready" || assistance.status === "anonymous" || assistance.status === "expired" ? (
+                <Link href={assistanceModule.href} className="workspace-module-link">
+                  {assistance.status === "ready" ? "Abrir Asistencia Legal" : "Entrar a Asistencia Legal"} <WorkspaceIcon name="arrow" className="size-4" />
+                </Link>
+              ) : <span className="mt-4 block text-sm font-medium text-slate-600">
+                {assistance.status === "denied" ? "Acceso restringido" : assistance.status === "unavailable" ? "Conexión no disponible" : "Acceso por configurar"}
+              </span>)}
             </article>
           ))}
         </div>

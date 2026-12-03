@@ -9,13 +9,14 @@ export const gestoriaModule = {
   href: "/gestoria",
 } as const;
 
-export const modules = [gestoriaModule,
-  {
-    id: "asistencia",
-    name: "Asistencia Legal Automovilística",
-    description: "Recepción de siniestros, asignación de abogados y seguimiento de la atención.",
-  },
-] as const;
+export const assistanceModule = {
+  id: "asistencia",
+  name: "Asistencia Legal Automovilística",
+  description: "Recepción de siniestros, asignación de abogados y seguimiento desde Cabina.",
+  href: "/asistencia",
+} as const;
+
+export const modules = [gestoriaModule, assistanceModule] as const;
 
 export type WorkspaceAccess =
   | { status: "ready"; panel: VehicleManagementDashboard }

@@ -25,6 +25,8 @@ Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación descr
 
 ## Asistencia Legal Automovilística
 
+El primer tramo, de recepción al turnado de Cabina, está descrito en el [recorrido y campos de Cabina](CABINA-ASISTENCIA.md).
+
 | Fuente operativa | Requisito confirmado | Pendiente de validación |
 | --- | --- | --- |
 | Procedimiento, alcance y recepción | Cabina identifica la cuenta, abre el expediente y registra los datos del evento. | Campos exigibles por cuenta y manejo de alertas. |

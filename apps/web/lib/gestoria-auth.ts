@@ -43,8 +43,8 @@ export type WebAuthSettings = NonNullable<ReturnType<typeof webAuthSettings>>;
 export const sessionName = "r360_session";
 export const transactionName = "r360_oidc";
 
-const signInDestinations = { inicio: "/", gestoria: "/gestoria" } as const;
-const destinationSchema = z.enum(["inicio", "gestoria"]);
+const signInDestinations = { inicio: "/", gestoria: "/gestoria", asistencia: "/asistencia" } as const;
+const destinationSchema = z.enum(["inicio", "gestoria", "asistencia"]);
 type SignInDestination = z.infer<typeof destinationSchema>;
 export function signInDestination(value: string | null) {
   return destinationSchema.safeParse(value).data ?? "gestoria";

@@ -27,6 +27,6 @@ export function WorkspaceBreadcrumbs() {
   return <div className="hidden items-center gap-2 text-sm font-medium text-slate-600 sm:flex" aria-label="Ubicación">
     <Link href="/" className="rounded-sm hover:text-teal-800">Operación</Link>
     <span aria-hidden="true" className="text-slate-400">/</span>
-    <span className="text-slate-900">{pathname === "/gestoria" ? "Gestoría Vehicular" : "Panel de control"}</span>
+    <span className="text-slate-900">{pathname === "/gestoria" ? "Gestoría Vehicular" : pathname === "/asistencia" ? "Asistencia Legal Automovilística" : "Panel de control"}</span>
   </div>;
 }

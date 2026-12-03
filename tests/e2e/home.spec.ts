@@ -17,10 +17,10 @@ test("la API comprueba PostgreSQL y la web refleja la conexión", async ({ page,
   await expect(page.getByText("API conectada", { exact: true })).toBeVisible();
 });
 
-test("la portada enlaza al módulo disponible y distingue los sistemas previstos", async ({ page }) => {
+test("la portada enlaza a Gestoría y distingue el acceso pendiente a Cabina", async ({ page }) => {
   await page.goto("/");
   const sistema = page.getByRole("article").filter({ hasText: "Asistencia Legal Automovilística" });
-  await expect(sistema.getByText("En planeación", { exact: true })).toBeVisible();
+  await expect(sistema.getByText("Acceso por configurar", { exact: true })).toBeVisible();
   await expect(sistema.getByRole("link")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Expedientes recientes" })).toHaveCount(0);
   await page.getByRole("link", { name: "Abrir demostración" }).click();

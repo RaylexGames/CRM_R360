@@ -149,3 +149,11 @@ El operador confirmó en AWS que el panel carga, permite crear expedientes y mue
 Documentos permite registrar la recepción y adjuntar archivos desde la misma pestaña. Seguimiento permite vincular archivos a estados y pagos. El historial de asignación se puede abrir desde la ficha, y **Liberar expediente** exige un motivo y confirmación. La [matriz de campos](CAMPOS-GESTORIA.md) describe las reglas pendientes de confirmar con el cliente.
 
 Pasaron lint, tipos, compilación, 9 pruebas unitarias y 3 de integración con PostgreSQL 17. En Chromium, con dos gestores ficticios y tamaños de escritorio y móvil, se comprobó la salida de **Disponibles**, la cancelación y confirmación de la liberación, la nueva toma con documentos y archivos conservados, y el recorrido hasta revisión, pago, entrega y conclusión. El cambio está probado localmente y pendiente de publicación en AWS.
+
+## Mes 1 · Cabina de Asistencia Legal Automovilística
+
+El módulo de Cabina abre desde el panel con una membresía autorizada. Registra siniestros y folios, asignación manual, contacto o cita, salida y arribo para atención presencial, notas de detención y entrega a Coordinación. La [guía de Cabina](CABINA-ASISTENCIA.md) recoge los campos, permisos y decisiones pendientes.
+
+Pasaron lint, tipos, compilación, 9 pruebas unitarias, 4 de integración con PostgreSQL 17 y 8 de Playwright. La integración verificó los recorridos presencial y por cita, reintentos de alta, actualización concurrente y aislamiento de cuentas. Un recorrido autenticado adicional en Chromium de escritorio y móvil comprobó el alta, la búsqueda por póliza, el turnado y la consulta con PostgreSQL bajo el rol limitado `r360_api`. Se aplicaron los SQL versionados en PostgreSQL 17 y se generó el cliente Prisma con su generador empaquetado debido al HTTP 403 de la descarga del motor nativo.
+
+La publicación en AWS y la habilitación de la membresía de prueba están pendientes. El directorio, los recordatorios y las actuaciones de Coordinación hasta el cierre aún se desarrollarán.
