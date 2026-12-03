@@ -2,7 +2,8 @@ import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
-import { canNavigateToGestoria, gestoriaModule, readWorkspace } from "../../lib/workspace";
+import { readAssistance } from "../../lib/assistance";
+import { assistanceModule, canNavigateToGestoria, gestoriaModule, readWorkspace } from "../../lib/workspace";
 import { isApiReady } from "../health";
 import { WorkspaceIcon } from "./workspace-icons";
 import { WorkspaceBreadcrumbs, WorkspaceNavigation } from "./workspace-nav";
@@ -18,7 +19,10 @@ async function ApiStatus() {
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   await connection();
-  const access = await readWorkspace();
+  const [access, assistance] = await Promise.all([readWorkspace(), readAssistance()]);
+  const systems = [];
+  if (canNavigateToGestoria(access)) systems.push(gestoriaModule);
+  if (assistance.status === "ready") systems.push(assistanceModule);
   const signedIn = access.status === "ready" || access.status === "denied" || access.status === "unavailable";
   const canSearch = access.status === "ready" && access.panel.canRead;
   return (
@@ -31,7 +35,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           <Image src="/icons/r360-192.png" width={42} height={42} alt="" className="rounded-xl" />
           <span>CRM Legal <strong>R360</strong><small>Centro de operación</small></span>
         </Link>
-        <WorkspaceNavigation systems={canNavigateToGestoria(access) ? [gestoriaModule] : []} />
+        <WorkspaceNavigation systems={systems} />
         <div className="workspace-sidebar-footer">
           <Suspense fallback={<span className="text-xs text-slate-600">Verificando conexión…</span>}><ApiStatus /></Suspense>
         </div>

@@ -13,6 +13,7 @@ model Tenant {
   slug      String   @unique
   cases     Case[]
   memberships TenantMembership[]
+  automotiveAssistanceCounter AutomotiveAssistanceCounter?
   vehicleManagementFolioCounters VehicleManagementFolioCounter[]
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -21,6 +22,7 @@ model Tenant {
 
 enum CaseService {
   VEHICLE_MANAGEMENT
+  AUTOMOTIVE_ASSISTANCE
 }
 
 model Case {
@@ -28,6 +30,7 @@ model Case {
   id        String      @default(uuid()) @db.Uuid
   service   CaseService
   vehicleManagementCapture VehicleManagementCapture?
+  automotiveAssistance AutomotiveAssistance?
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -89,6 +92,9 @@ enum TenantPermission {
   VEHICLE_CAPTURE_EDIT
   VEHICLE_CAPTURE_REVIEW
   VEHICLE_CAPTURE_CLOSE
+  AUTOMOTIVE_ASSISTANCE_READ
+  AUTOMOTIVE_ASSISTANCE_CREATE
+  AUTOMOTIVE_ASSISTANCE_OPERATE
 }
 
 model TenantMembership {
@@ -152,4 +158,52 @@ model VehicleOperationFile {
 
   @@index([tenantId, caseId])
   @@map("vehicle_operation_files")
+}
+
+model AutomotiveAssistanceCounter {
+  tenantId   String @id @map("tenant_id") @db.Uuid
+  lastNumber Int    @map("last_number")
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("automotive_assistance_counters")
+}
+
+model AutomotiveAssistance {
+  tenantId            String   @map("tenant_id") @db.Uuid
+  caseId              String   @map("case_id") @db.Uuid
+  folio               Int
+  account             String
+  incidentNumber      String   @map("incident_number")
+  policyNumber        String?  @map("policy_number")
+  entity              String
+  mode                String
+  stage               String   @default("recibido")
+  detention           String
+  lawyer              String?
+  intake              Json
+  revision            Int      @default(0)
+  creationFingerprint String   @map("creation_fingerprint")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  case                Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Restrict)
+  events              AutomotiveAssistanceEvent[]
+
+  @@id([tenantId, caseId])
+  @@unique([tenantId, folio])
+  @@index([tenantId, incidentNumber, folio])
+  @@index([tenantId, policyNumber, folio])
+  @@map("automotive_assistance")
+}
+
+model AutomotiveAssistanceEvent {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  caseId       String   @map("case_id") @db.Uuid
+  revision     Int
+  actorIssuer  String   @map("actor_issuer")
+  actorSubject String   @map("actor_subject")
+  movement     Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  assistance   AutomotiveAssistance @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@id([tenantId, caseId, revision])
+  @@map("automotive_assistance_events")
 }

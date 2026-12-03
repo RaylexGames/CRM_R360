@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Mes 1 · Cabina de Asistencia Legal Automovilística
+
+- El panel abre el módulo de Cabina para las membresías autorizadas. Cabina captura siniestros, genera folios, consulta la bandeja y registra asignación, contacto, seguimiento de detenciones y entrega a Coordinación.
+- El expediente queda en trámite después del turnado. Los movimientos se registran con fecha e identidad y se controlan mediante la revisión del expediente.
+
 ## Mes 1 · Ficha operativa de Gestoría
 
 - La ficha organiza el trabajo en Datos del expediente, Documentos y Seguimiento. Documentos combina el registro de recepción con la carga de archivos, que también se pueden vincular a trámites y pagos en Seguimiento.

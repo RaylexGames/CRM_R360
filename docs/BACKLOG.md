@@ -6,7 +6,7 @@ El objetivo interno es verificar ambos módulos durante el primer mes. El trabaj
 | --- | --- |
 | Confirmado | Definir usuarios, membresías de cuenta, perfiles, permisos y reglas de auditoría. Implementar y probar el aislamiento multicliente. |
 | Prioridad 1 · En curso | Completar Gestoría Vehicular. El candidato implementa captura, seguimiento por trámite, revisión, archivos, registro económico y conclusión. Quedan los catálogos autorizados, la gestión de perfiles y reasignaciones, las reglas por cuenta y la aceptación en AWS. |
-| Prioridad 2 · En espera | Tras verificar Gestoría, implementar Asistencia Legal Automovilística con el Excel y el procedimiento operativo. |
+| Prioridad 2 · En curso | Implementar Asistencia Legal Automovilística. Cabina cubre recepción, asignación manual, contacto, bitácora de detención y turnado. Quedan directorio, reglas de plazos y seguimiento de Coordinación hasta el cierre. [Cabina](CABINA-ASISTENCIA.md) |
 | Confirmado | Implementar PWA instalable, bandeja de avisos, tareas, recordatorios y push condicionado a permisos y compatibilidad. |
 | Confirmado | Incorporar gestión de expedientes, fotos a PDF, API autorizada, importación y exportaciones por cliente. |
 | Confirmado | Preparar entorno de pruebas y producción en AWS, seguridad, monitoreo, prueba de capacidad y restauración de respaldos. |
