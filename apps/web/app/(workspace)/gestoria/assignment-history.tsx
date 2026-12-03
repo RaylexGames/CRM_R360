@@ -9,10 +9,12 @@ import {
 const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City" });
 
 export function AssignmentHistory({ resource, caseId }: { resource: string; caseId: string }) {
+  const [requested, setRequested] = useState(false);
   const [events, setEvents] = useState<VehicleManagementAssignmentHistory>();
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!requested) return;
     const abort = new AbortController();
     async function load() {
       try {
@@ -26,12 +28,13 @@ export function AssignmentHistory({ resource, caseId }: { resource: string; case
     }
     void load();
     return () => abort.abort();
-  }, [resource, caseId]);
+  }, [requested, resource, caseId]);
 
   return (
-    <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="assignment-history">
-      <h2 id="assignment-history" className="text-xl font-semibold">Historial de asignación</h2>
-      {!events && !error && <p role="status" className="mt-2">Cargando historial…</p>}
+    <details className="mt-6 rounded-xl border border-slate-200 bg-white p-4"
+      onToggle={(event) => { if (event.currentTarget.open) setRequested(true); }}>
+      <summary className="cursor-pointer text-lg font-semibold">Historial de asignación</summary>
+      {requested && !events && !error && <p role="status" className="mt-2">Cargando historial…</p>}
       {error && <p role="alert" className="mt-2 text-red-800">No se pudo consultar el historial de asignación.</p>}
       {events && (
         <>
@@ -39,7 +42,7 @@ export function AssignmentHistory({ resource, caseId }: { resource: string; case
           <ol className="mt-2 divide-y divide-slate-200">
             {events.map((event, index) => (
               <li key={index} className="py-3">
-                <p className="font-semibold">{event.action === "CLAIMED" ? "Expediente tomado" : "Expediente devuelto a la bandeja"}</p>
+                <p className="font-semibold">{event.action === "CLAIMED" ? "Expediente tomado" : "Expediente liberado"}</p>
                 <p className="text-sm text-slate-700">
                   <time dateTime={event.date}>{dateFormat.format(new Date(event.date))}</time>
                   {" · "}{event.ownAction ? "Tú" : "Otro gestor"}
@@ -50,6 +53,6 @@ export function AssignmentHistory({ resource, caseId }: { resource: string; case
           </ol>
         </>
       )}
-    </section>
+    </details>
   );
 }

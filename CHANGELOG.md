@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Mes 1 · Ficha operativa de Gestoría
+
+- La ficha organiza el trabajo en Datos del expediente, Documentos y Seguimiento. Documentos combina el registro de recepción con la carga de archivos, que también se pueden vincular a trámites y pagos en Seguimiento.
+- Liberar expediente requiere motivo y confirmación. El historial de asignación se consulta por separado.
+
 ## Mes 1 · Permisos de toma de expedientes
 
 - La migración concede al rol de la API el permiso para generar identificadores en el historial de asignación. CI comprueba el permiso con el rol restringido.

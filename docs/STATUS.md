@@ -143,3 +143,9 @@ El panel toma del prototipo compartido el menú lateral, las tarjetas de sistema
 Pasaron lint, tipos, compilación, 9 pruebas unitarias, 3 de integración con PostgreSQL 17 y 8 Playwright. En la comprobación autenticada se verificaron el alta desde el panel, la búsqueda por folio, las bandejas, la visibilidad por perfil y el cierre de sesión. Se verificó con un proveedor OIDC local el retorno al panel y a Gestoría. Queda pendiente publicar la versión en el ambiente AWS.
 
 El operador confirmó en AWS que el panel carga, permite crear expedientes y muestra las capturas en la bandeja común. Reportó un error al tomar un expediente. En PostgreSQL 17 se reprodujo que la toma se revierte cuando el rol `r360_api` puede insertar eventos pero carece de permiso sobre la secuencia del historial. Con la migración de permisos, la prueba creó el evento y conservó la asignación. Queda por verificar la toma en AWS.
+
+## Mes 1 · Ficha operativa de Gestoría
+
+Documentos permite registrar la recepción y adjuntar archivos desde la misma pestaña. Seguimiento permite vincular archivos a estados y pagos. El historial de asignación se puede abrir desde la ficha, y **Liberar expediente** exige un motivo y confirmación. La [matriz de campos](CAMPOS-GESTORIA.md) describe las reglas pendientes de confirmar con el cliente.
+
+Pasaron lint, tipos, compilación, 9 pruebas unitarias y 3 de integración con PostgreSQL 17. En Chromium, con dos gestores ficticios y tamaños de escritorio y móvil, se comprobó la salida de **Disponibles**, la cancelación y confirmación de la liberación, la nueva toma con documentos y archivos conservados, y el recorrido hasta revisión, pago, entrega y conclusión. El cambio está probado localmente y pendiente de publicación en AWS.
