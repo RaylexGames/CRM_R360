@@ -2,6 +2,8 @@
 
 Referencia operativa del CRM Legal R360. Los rangos pertenecen a la hoja `GESTORIA` de [DESARROLLO SISTEMA V2.xlsx](<fuentes/DESARROLLO SISTEMA V2.xlsx>). La versión recibida añade «REASIGNACIÓN» en `C25`. Esta matriz acompaña el flujo funcional y describe qué captura cada persona y qué completa el sistema. [Trazabilidad del proyecto](REQUIREMENTS.md)
 
+Las pestañas siguen el orden habitual de trabajo. En **Datos del expediente** se revisan y completan los datos de la solicitud. En **Documentos** se registra lo recibido y se adjuntan archivos. En **Seguimiento** se actualizan los estados de cada trámite, se registran pagos y se concluye el expediente. Se puede volver a cualquiera de las pestañas durante la gestión.
+
 ## Alta de solicitud
 
 | Campo | Fuente | Captura y regla | Disponible en esta entrega |
@@ -23,13 +25,15 @@ La captura rápida pide nombre del cliente, teléfono, serie o VIN, entidad y al
 | Campo o control | Fuente | Captura y regla | Disponible en esta entrega |
 | --- | --- | --- | --- |
 | Folio, fecha, entidad y trámites | A4, A14, A17, A20:C23 | Buscar por folio exacto o identificador existente. Filtrar todos, propios o disponibles. En la bandeja común se muestra el resumen operativo. El gestor responsable ve el nombre del cliente. | Sí |
-| Gestor asignado | A25:C25 | El gestor autorizado toma una solicitud de la bandeja común. El sistema registra responsable, acción y hora. Un solo gestor puede tomarla. | Sí |
-| Devolución y reasignación | A25:C25, A59:C60 | La devolución exige motivo y vuelve a publicar la solicitud. Otro gestor puede tomarla. La ficha del responsable muestra fecha, acción y motivo, e indica si el movimiento fue propio o de otro gestor. | Devolución y nueva toma disponibles. Pendientes transferencia directa y rescate por Supervisión. |
+| Gestor asignado | A25:C25 | El gestor autorizado toma una solicitud de la bandeja común. La solicitud sale de **Disponibles** y aparece en **Mis expedientes** del responsable. **Todos** combina los propios con los disponibles para ese gestor. El sistema registra responsable, acción y hora. | Sí |
+| Liberación y reasignación | A25:C25, A59:C60 | **Liberar expediente** advierte que otro gestor podrá tomarlo y exige un motivo y confirmación. El expediente vuelve a **Disponibles** con los datos, documentos y avances guardados. **Historial de asignación** muestra fecha, acción y motivo, e indica si el movimiento fue propio o de otro gestor. | Liberación y nueva toma disponibles. Pendientes transferencia directa y rescate por Supervisión. |
 | Datos del expediente | A7:A16, A20:A24, A28:A34 | El responsable corrige los campos ya habilitados. La revisión detecta cambios simultáneos y protege contra el guardado de una ficha desactualizada. | Sí |
 
 ## Recepción documental
 
 Las nueve filas admiten `Original`, `Copia` o `Sin entregar` y observaciones. `Por registrar` representa una fila pendiente de captura. El gestor a cargo guarda la lista por expediente y el sistema registra cuándo se actualizó. Las notas de identificación y tenencia son exigibles al registrar un original o una copia.
+
+En **Archivos adjuntos**, dentro de **Documentos**, se pueden subir PDF, JPG o PNG privados de hasta 5 MB por archivo. Cada archivo tiene una categoría. La lista registra la recepción del documento y se guarda de forma independiente.
 
 | Documento o control | Fuente | Dato que se captura | Disponible en esta entrega |
 | --- | --- | --- | --- |
@@ -46,6 +50,8 @@ Las nueve filas admiten `Original`, `Copia` o `Sin entregar` y observaciones. `P
 
 ## Seguimiento, pagos y cierre
 
+En **Evidencias y comprobantes** se consultan los mismos archivos del expediente. Después de subir un resultado o evidencia de entrega, se selecciona ese archivo al cambiar el estado del trámite. Los comprobantes de depósito y las facturas del servicio se pueden asociar a movimientos de **Pagos y facturación**.
+
 | Campo o control | Fuente | Captura y regla operativa | Disponibilidad |
 | --- | --- | --- | --- |
 | Estatus del trámite | A48:B48, E75:E84 | Cada trámite inicia Recibido. Pasa por verificación documental, proceso, revisión y entrega. Se registra motivo y se exige archivo al enviar a revisión o entregar. Los hitos económicos van en Pagos y facturación. | Recorrido disponible en el candidato. Pendientes las reglas definitivas por cuenta, entidad y trámite. |
@@ -59,9 +65,9 @@ Las nueve filas admiten `Original`, `Copia` o `Sin entregar` y observaciones. `P
 
 1. En un usuario de pruebas, abrir **Nueva solicitud** y guardar un caso ficticio con los campos obligatorios. Anotar el folio que confirma la aplicación.
 2. Buscar por folio en **Disponibles**. Verificar que el resumen muestre fecha, entidad y trámites. Tomar el expediente.
-3. Consultar **Mis expedientes** y corregir un dato. En **Documentos**, registrar una factura original, una identificación en copia con observación y tenencia sin entregar. Volver a abrir el expediente para comprobar que se conservaron.
-4. Devolver el expediente con motivo y verificar que reaparezca en **Disponibles**. Con otro gestor autorizado, tomarlo y consultar la toma y la devolución en **Asignación e historial**.
-5. En **Seguimiento**, guardar la verificación de documentos, avanzar un trámite a **En proceso** y subir un **Resultado para revisión** en **Archivos**. Enviarlo a revisión vinculando el resultado.
+3. Comprobar que el caso salió de **Disponibles**. Abrirlo desde **Mis expedientes** y corregir un dato. En **Documentos**, registrar una factura original, una identificación en copia con observación y tenencia sin entregar. Adjuntar el PDF ficticio de la factura.
+4. Abrir **Liberar expediente** y cancelar. Confirmar que el gestor conserva la asignación. Volver a abrir la acción, escribir un motivo y confirmar. Comprobar que reaparece en **Disponibles**. Con otro gestor autorizado, tomarlo, comprobar los documentos guardados y consultar el motivo en **Historial de asignación**.
+5. En **Seguimiento**, guardar la verificación de documentos, avanzar un trámite a **En proceso** y subir un **Resultado para revisión** en **Evidencias y comprobantes**. Enviarlo a revisión vinculando el resultado.
 6. Con una identidad de revisión, abrir **Por revisar**, descargar el resultado y marcar el trámite **Listo** o devolverlo con motivo. El gestor puede continuar después de volver a abrir el expediente.
 7. Registrar un pago y su comprobante. Cargar y vincular evidencia de entrega para marcar el trámite **Entregado**. Si hay varios trámites, comprobar que sus estados avanzan por separado.
 8. Con permiso de cierre, concluir cuando todos los trámites estén entregados o cancelados. Comprobar que puedan consultarse archivos e historial. Reabrir con motivo si hay que rectificar y elegir el trámite que vuelve a gestión.

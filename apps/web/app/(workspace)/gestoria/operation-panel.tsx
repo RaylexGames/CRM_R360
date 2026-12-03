@@ -73,7 +73,7 @@ function ProcedureCard({ operation, index, onSave }: {
               {evidence && (
                 <label className="block text-sm">{fileLabel[evidence]}
                   <select name="file" required className={field}>
-                    <option value="">{candidates.length ? "Selecciona un archivo" : "Primero sube la evidencia en Archivos"}</option>
+                    <option value="">{candidates.length ? "Selecciona un archivo" : "Primero sube la evidencia en Evidencias y comprobantes"}</option>
                     {candidates.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
                   </select>
                 </label>
@@ -142,20 +142,24 @@ function Expenses({ operation, formVersion, onSave }: {
   );
 }
 
-export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged, onReviewed }: {
+export function OperationPanel({ path, section, captureRevision, disabled, onBusy, onChanged, onReviewed }: {
   path: string;
-  reviewOnly?: boolean;
-  openFiles?: boolean;
+  section: "seguimiento" | "archivos" | "revision";
+  captureRevision?: number;
+  disabled?: boolean;
   onBusy: (busy: boolean) => void;
   onChanged?: (previousRevision: number, operation: VehicleOperation) => void;
   onReviewed?: () => void;
 }) {
+  const reviewOnly = section === "revision";
+  const filesOnly = section === "archivos";
   const [operation, setOperation] = useState<VehicleOperation>();
   const [failure, setFailure] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [formVersion, setFormVersion] = useState(0);
   const [loadVersion, setLoadVersion] = useState(0);
+  const isUpdating = operation !== undefined && captureRevision !== undefined && operation.revision < captureRevision;
   useEffect(() => {
     const controller = new AbortController();
     void readOperation(path + "/operacion", controller.signal).then((data) => {
@@ -164,10 +168,10 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
       if (!controller.signal.aborted) setFailure(error.message);
     });
     return () => controller.abort();
-  }, [path, loadVersion]);
+  }, [path, loadVersion, captureRevision]);
 
   async function persist(suffix: string, body: BodyInit, json = false) {
-    if (busy) return;
+    if (busy || disabled || isUpdating) return;
     setBusy(true);
     onBusy(true);
     setFailure(undefined);
@@ -259,11 +263,11 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
         </div>
       )}
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-3 text-teal-900">{notice}</p>}
-      {!operation && !failure && <p role="status">Cargando seguimiento…</p>}
+      {(!operation || isUpdating) && !failure && <p role="status">{filesOnly ? "Cargando archivos…" : "Cargando seguimiento…"}</p>}
       {operation && (
-        <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <fieldset disabled={busy || disabled || isUpdating} className="min-w-0 space-y-4">
           {reviewOnly && <h2 className="text-xl font-semibold">Revisión · {operation.folio} · {operation.entity}</h2>}
-          <section className={box}>
+          {!filesOnly && <section className={box}>
             <h2 className="text-lg font-semibold">Trámites</h2>
             {operation.closedAt && <p className="mt-1 text-sm font-semibold text-teal-900">Expediente concluido</p>}
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -271,9 +275,12 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
                 <ProcedureCard key={`${index}:${stage}`} index={index} operation={operation} onSave={change} />
               ))}
             </div>
-          </section>
-          <details className={box} open={reviewOnly || openFiles || undefined}>
-            <summary className="cursor-pointer text-lg font-semibold">Archivos</summary>
+          </section>}
+          <details className={box} open={reviewOnly || filesOnly || undefined}>
+            <summary className="cursor-pointer text-lg font-semibold">{filesOnly || reviewOnly ? "Archivos adjuntos" : "Evidencias y comprobantes"}</summary>
+            {!reviewOnly && !filesOnly && (
+              <p className="mt-2 text-sm text-slate-700">Sube resultados, comprobantes o evidencias de entrega y selecciónalos al guardar el estado o movimiento correspondiente.</p>
+            )}
             {operation.files.length === 0 && <p className="mt-3 text-sm text-slate-600">Todavía no hay archivos.</p>}
             <ul className="mt-2 space-y-2">
               {operation.files.map((file) => (
@@ -293,8 +300,8 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
               </form>
             )}
           </details>
-          {!reviewOnly && <Expenses formVersion={formVersion} operation={operation} onSave={change} />}
-          {operation.canClose && !reviewOnly && (
+          {section === "seguimiento" && <Expenses formVersion={formVersion} operation={operation} onSave={change} />}
+          {operation.canClose && section === "seguimiento" && (
             <details className={box}>
               <summary className="cursor-pointer text-lg font-semibold">Conclusión del expediente</summary>
               <form key={formVersion} method="dialog" onSubmit={close} className="mt-3 space-y-3">
@@ -310,7 +317,7 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
               </form>
             </details>
           )}
-          <details className={box}>
+          {!filesOnly && <details className={box}>
             <summary className="cursor-pointer text-lg font-semibold">Historial de seguimiento</summary>
             {operation.events.length === 0 && <p className="mt-3 text-sm text-slate-600">Todavía no hay movimientos.</p>}
             <ul className="mt-3 divide-y divide-slate-200 text-sm">
@@ -330,7 +337,7 @@ export function OperationPanel({ path, reviewOnly, openFiles, onBusy, onChanged,
                 Ver movimientos anteriores
               </button>
             )}
-          </details>
+          </details>}
         </fieldset>
       )}
     </section>
