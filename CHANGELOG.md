@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Mes 1 · Inicio de sesión después de salir
+
+- R360 limpia las cookies de sesión y de inicio pendiente al salir. Cada inicio de sesión explícito pide autenticarse de nuevo en Cognito.
+
 ## Mes 1 · Cabina de Asistencia Legal Automovilística
 
 - El panel abre el módulo de Cabina para las membresías autorizadas. Cabina captura siniestros, genera folios, consulta la bandeja y registra asignación, contacto, seguimiento de detenciones y entrega a Coordinación.

@@ -26,7 +26,7 @@ Antes de abrir el acceso, comprobar por HTTPS la portada, el manifiesto, la sesi
 
 ## Actualizar validación con Gestoría y Cabina
 
-El [script de validación](desplegar-validacion-cabina.sh) despliega la revisión `c2448a7` en la EC2 existente de `validacion.r360legal.mx`. Detecta el proyecto Compose por las etiquetas de sus contenedores, valida el entorno activo y comprueba el archivo fuente antes de compilar. Aplica las migraciones después de probar la restauración de un respaldo de RDS en PostgreSQL aislado. Si falla la verificación de los nuevos contenedores, restaura las imágenes anteriores. Las migraciones aditivas aplicadas quedan registradas en RDS.
+El [script de validación](desplegar-validacion-cabina.sh) despliega la revisión `893f133` en la EC2 existente de `validacion.r360legal.mx`. Detecta el proyecto Compose por las etiquetas de sus contenedores, valida el entorno activo y comprueba el archivo fuente antes de compilar. Aplica las migraciones después de probar la restauración de un respaldo de RDS en PostgreSQL aislado. Si falla la verificación de los nuevos contenedores, restaura las imágenes anteriores. Las migraciones aditivas aplicadas quedan registradas en RDS.
 
 Ejecutar el script como administrador desde Session Manager. Para que el despliegue continúe si se cierra la sesión, ejecutar el script mediante una unidad transitoria de systemd y seguir su salida en el diario. El resultado exitoso muestra **GESTORÍA Y CABINA PUBLICADAS EN VALIDACIÓN**, la revisión y la ruta privada del respaldo.
 

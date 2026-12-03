@@ -166,6 +166,7 @@ export async function beginSignIn(settings: WebAuthSettings, destination: SignIn
   };
   const url = oidc.buildAuthorizationUrl(configuration, {
     redirect_uri: new URL("/auth/callback", settings.origin).href,
+    prompt: "login",
     ...(settings.cognitoScope ? { scope: `openid ${settings.cognitoScope}` } : {
       scope: "openid", resource: settings.audience,
     }),
