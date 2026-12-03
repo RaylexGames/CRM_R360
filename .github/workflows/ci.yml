@@ -40,10 +40,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Apply migrations with the release image
+        env:
+          R360_CI_POSTGRES_ID: ${{ job.services.postgres.id }}
         run: |
+          docker exec "$R360_CI_POSTGRES_ID" psql -U r360 -d r360 -v ON_ERROR_STOP=1 -c 'CREATE ROLE r360_api NOLOGIN'
           docker build --target migrate -f infra/Dockerfile -t r360-migrate:validation .
           docker run --rm --network host -e DATABASE_URL r360-migrate:validation
           docker run --rm --network host -e DATABASE_URL r360-migrate:validation
+          docker exec "$R360_CI_POSTGRES_ID" psql -U r360 -d r360 -v ON_ERROR_STOP=1 \
+            -c "SET ROLE r360_api; SELECT nextval('public.vehicle_capture_assignment_events_id_seq');"
       - run: pnpm db:status
       - run: pnpm build
       - run: pnpm test

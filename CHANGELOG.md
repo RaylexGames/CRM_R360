@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Mes 1 · Permisos de toma de expedientes
+
+- La migración concede al rol de la API el permiso para generar identificadores en el historial de asignación. CI comprueba el permiso con el rol restringido.
+
 ## Mes 1 · Panel modular de R360
 
 - Inicio con navegación compartida, catálogo de sistemas y acceso a Gestoría Vehicular.
