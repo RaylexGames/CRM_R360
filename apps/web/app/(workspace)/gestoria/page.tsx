@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { vehicleManagementReferenceSchema, vehicleManagementTraySchema } from "@r360/shared";
+import { vehicleManagementReferenceSchema, vehicleManagementSearchTextSchema, vehicleManagementTraySchema } from "@r360/shared";
 import { readWorkspace } from "../../../lib/workspace";
 import { CaptureForm } from "./capture-form";
 import { CaptureWorkspace } from "./capture-workspace";
@@ -8,12 +8,14 @@ import { CaptureWorkspace } from "./capture-workspace";
 export const metadata: Metadata = { title: "Gestoría Vehicular | CRM Legal R360" };
 
 export default async function VehicleManagementPage({ searchParams }: {
-  searchParams: Promise<{ auth?: string; folio?: string; vista?: string }>;
+  searchParams: Promise<{ auth?: string; folio?: string; vista?: string; buscar?: string }>;
 }) {
-  const [access, { auth, folio, vista }] = await Promise.all([readWorkspace(), searchParams]);
+  const [access, { auth, folio, vista, buscar }] = await Promise.all([readWorkspace(), searchParams]);
   if (access.status === "unconfigured") notFound();
 
-  const reference = vehicleManagementReferenceSchema.safeParse(folio);
+  const reference = folio
+    ? vehicleManagementReferenceSchema.safeParse(folio)
+    : vehicleManagementSearchTextSchema.safeParse(buscar);
   const tray = vehicleManagementTraySchema.safeParse(vista).data;
   const panel = access.status === "ready" ? access.panel : undefined;
   const requestedTray = tray === "comun" && panel?.counts.available === null ||
@@ -37,8 +39,8 @@ export default async function VehicleManagementPage({ searchParams }: {
         </>
       ) : panel ? (
         <>
-          {folio && !reference.success && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-900">
-            Escribe un folio completo, como GV-2026-0000001, o un identificador de expediente válido.
+          {(folio || buscar) && !reference.success && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-900">
+            Revisa la referencia de búsqueda.
           </p>}
           <CaptureWorkspace key={`${vista ?? ""}:${reference.data ?? ""}`} canRead={panel.canRead} canCreate={panel.canCreate}
             includePool={panel.counts.available !== null} initialView={newRequest ? "nueva" : "lista"}

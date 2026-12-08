@@ -16,7 +16,14 @@ export const assistanceModule = {
   href: "/asistencia",
 } as const;
 
-export const modules = [gestoriaModule, assistanceModule] as const;
+export const mediationModule = {
+  id: "mediacion",
+  name: "Mediación",
+  description: "Apertura de expedientes y datos de las partes involucradas.",
+  href: "/mediacion",
+} as const;
+
+export const modules = [gestoriaModule, assistanceModule, mediationModule] as const;
 
 export type WorkspaceAccess =
   | { status: "ready"; panel: VehicleManagementDashboard }

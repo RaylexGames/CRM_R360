@@ -163,3 +163,11 @@ La publicación en AWS y la habilitación de la membresía de prueba están pend
 Cerrar sesión limpia las cookies de sesión y de inicio pendiente de R360. Al pulsar Iniciar sesión, la web pide una autenticación nueva mediante `prompt=login` en el inicio administrado de Cognito.
 
 Pasaron lint, compilación de Next.js con tipos y 11 pruebas unitarias. Chromium, con un proveedor OIDC simulado y PostgreSQL 17, comprobó el cierre, el rechazo de una consulta sin sesión y la solicitud de autenticación nueva aunque el navegador todavía conservaba la sesión del proveedor. La comprobación con el Cognito de AWS queda para la publicación en validación.
+
+## Validación operativa · 8 de diciembre de 2026
+
+Gestoría amplía el buscador por datos de cliente, vehículo y trámite. La búsqueda y el conteo de VIN para datos del expediente usan el alcance del gestor asignado. Se añadió municipio en texto, validación de teléfono y consulta plegable de documentos con recepción rápida de factura, incluyendo la opción de guardar una observación. La fecha automática de apertura y el límite de uno a seis trámites siguen en operación.
+
+Mediación abre y consulta expedientes con los campos iniciales de la hoja de referencia. Usa un folio provisional por cuenta y los permisos `MEDIATION_CREATE` y `MEDIATION_READ`. Quedan pendientes la configuración de perfiles de cliente y administrador, los catálogos, la importación de gestores, el directorio de abogados y el tratamiento de expedientes al cumplir seis meses. [Comentarios de validación](VALIDACION-OPERATIVA-2026-12-08.md)
+
+Pasaron lint, tipos, compilaciones de Next.js y NestJS, 11 pruebas unitarias y 5 de integración con PostgreSQL 17. Chromium verificó el alta de Mediación en escritorio, la consulta en móvil y los resultados de VIN y el checklist de factura en Gestoría. Quedan por aplicar las migraciones y asignar los permisos de Mediación en validación.

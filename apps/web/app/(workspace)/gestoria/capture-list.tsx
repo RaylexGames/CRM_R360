@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { vehicleManagementCapturePageSchema, vehicleManagementReferenceSchema, type VehicleManagementCapturePage } from "@r360/shared";
+import { vehicleManagementCapturePageSchema, vehicleManagementSearchTextSchema, type VehicleManagementCapturePage, type VehicleManagementSearchSection } from "@r360/shared";
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
 const trays = [
@@ -10,6 +10,13 @@ const trays = [
   { value: "comun", label: "Disponibles" },
   { value: "revision", label: "Por revisar" },
 ];
+
+const searchGroups = [
+  { value: "todos", label: "Todos los campos", fields: "Folio, cliente, VIN, placa, entidad o trámite" },
+  { value: "cliente", label: "Datos del cliente", fields: "Nombre, reportante, teléfono o correo" },
+  { value: "vehiculo", label: "Datos del vehículo", fields: "VIN o serie, placa, marca, modelo o propietario" },
+  { value: "tramite", label: "Datos del trámite", fields: "Folio, identificador, entidad, municipio o trámite" },
+] as const;
 
 type ListResult = {
   query: string;
@@ -30,12 +37,16 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
   const [tray, setTray] = useState(initialTray);
   const [reference, setReference] = useState(initialReference);
   const [draft, setDraft] = useState(initialReference);
+  const [section, setSection] = useState<VehicleManagementSearchSection>("todos");
   const [inputError, setInputError] = useState<string>();
   const [result, setResult] = useState<ListResult>();
   const params = new URLSearchParams();
   if (cursor) params.set("after", cursor);
   if (tray) params.set("bandeja", tray);
-  if (reference) params.set("referencia", reference);
+  if (reference) {
+    params.set("buscar", reference);
+    params.set("grupo", section);
+  }
   const query = params.toString();
   const current = result?.query === query && result.version === version ? result : undefined;
 
@@ -66,9 +77,9 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = draft.trim();
-    const parsed = vehicleManagementReferenceSchema.safeParse(value);
+    const parsed = vehicleManagementSearchTextSchema.safeParse(value);
     if (value && !parsed.success) {
-      setInputError("Escribe un folio completo, como GV-2026-0000001, o un identificador de expediente.");
+      setInputError("Escribe entre 2 y 120 caracteres para buscar.");
       return;
     }
     setInputError(undefined);
@@ -80,9 +91,19 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
   return (
     <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="capture-list-title">
       <h2 id="capture-list-title" className="text-xl font-semibold">Expedientes de Gestoría</h2>
+      <div role="group" aria-label="Campos de búsqueda" className="mt-4 flex flex-wrap gap-2">
+        {searchGroups.map((group) => (
+          <button key={group.value} type="button" disabled={disabled} aria-pressed={section === group.value}
+            className={`rounded-lg border border-teal-800 px-3 py-2 text-sm font-semibold text-teal-900 ${section === group.value ? "bg-teal-50" : ""}`}
+            onClick={() => {
+              setSection(group.value);
+              setCursor(null);
+            }}>{group.label}</button>
+        ))}
+      </div>
       <form method="dialog" onSubmit={search} className="mt-4 flex flex-wrap items-end gap-2">
-        <label className="min-w-52 flex-1">Folio o identificador del expediente
-          <input value={draft} autoComplete="off" maxLength={36} onChange={(event) => {
+        <label className="min-w-52 flex-1">{searchGroups.find((group) => group.value === section)?.fields}
+          <input type="search" value={draft} autoComplete="off" maxLength={120} onChange={(event) => {
             setDraft(event.target.value);
             setInputError(undefined);
           }} aria-invalid={Boolean(inputError)} className="mt-1 w-full rounded-lg border border-slate-400 px-3 py-2" />
@@ -110,7 +131,7 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
       </div>
       {!current && <p role="status" className="mt-3">Cargando expedientes…</p>}
       {current && "error" in current && <p role="alert" className="mt-2 text-red-800">{current.error}</p>}
-      {page?.items.length === 0 && <p className="mt-3">{reference ? "No se encontró ese expediente en la bandeja seleccionada." : "No hay expedientes en esta bandeja."}</p>}
+      {page?.items.length === 0 && <p className="mt-3">{reference ? "No hay coincidencias en la bandeja seleccionada." : "No hay expedientes en esta bandeja."}</p>}
       {page && page.items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-200">
           {page.items.map((item) => (
@@ -119,9 +140,12 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
                 <p className="break-all text-xs font-semibold tracking-wide text-teal-900">{item.folio ?? item.caseId}</p>
                 <p className="break-words font-semibold">{item.review ? "Pendiente de revisión" : item.clientName ?? "Disponible en la bandeja común"}</p>
                 <p className="text-sm text-slate-700">
-                  {item.entity} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
+                  {item.entity}{item.municipality && <> · {item.municipality}</>} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
                 </p>
                 <p className="text-sm text-slate-700">{item.procedures.join(", ")}</p>
+                {item.vehicle && <p className="break-words text-sm text-slate-700">
+                  VIN o serie {item.vehicle.vin}{item.vehicle.plate && <> · Placa {item.vehicle.plate}</>} · {item.vehicle.vinCount} {item.vehicle.vinCount === 1 ? "expediente a tu cargo" : "expedientes a tu cargo"} con esta serie
+                </p>}
               </div>
               <button type="button" disabled={disabled} onClick={() => {
                 if (item.review) onReview(item.caseId);

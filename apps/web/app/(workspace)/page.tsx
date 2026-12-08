@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { readAssistance } from "../../lib/assistance";
-import { assistanceModule, gestoriaModule, modules, readWorkspace, type WorkspaceAccess } from "../../lib/workspace";
+import { readMediation } from "../../lib/mediation";
+import { assistanceModule, gestoriaModule, mediationModule, modules, readWorkspace, type WorkspaceAccess } from "../../lib/workspace";
 import { WorkspaceIcon } from "./workspace-icons";
 
 const actions = {
@@ -13,13 +14,13 @@ const actions = {
   unconfigured: { label: "Acceso por configurar" },
 } satisfies Record<WorkspaceAccess["status"], { label: string; href?: string }>;
 const portfolio = [
-  "Defensa y recuperación civil", "Mediación", "Apoderado legal", "Robo",
+  "Defensa y recuperación civil", "Apoderado legal", "Robo",
   "Localización de vehículo robado", "Cobranza judicial", "CONDUSEF",
 ];
 const date = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ auth?: string }> }) {
-  const [access, assistance, { auth }] = await Promise.all([readWorkspace(), readAssistance(), searchParams]);
+  const [access, assistance, mediation, { auth }] = await Promise.all([readWorkspace(), readAssistance(), readMediation(), searchParams]);
   const gestoriaAction: { label: string; href?: string } = actions[access.status];
   const panel = access.status === "ready" ? access.panel : undefined;
   const counters = panel ? [
@@ -48,6 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
               <div className="flex items-start justify-between gap-2">
                 <span className="workspace-module-icon"><WorkspaceIcon name={module.id} className="size-6" /></span>
                 {module.id === "gestoria" && access.status === "ready" && <span className="workspace-tag workspace-tag-live">Disponible</span>}
+                {module.id === "mediacion" && mediation.status === "ready" && <span className="workspace-tag workspace-tag-live">Disponible</span>}
                 {module.id === "asistencia" && assistance.status === "ready" && <span className="workspace-tag workspace-tag-live">Disponible</span>}
               </div>
               <h3>{module.name}</h3>
@@ -63,6 +65,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
                 </Link>
               ) : <span className="mt-4 block text-sm font-medium text-slate-600">
                 {assistance.status === "denied" ? "Acceso restringido" : assistance.status === "unavailable" ? "Conexión no disponible" : "Acceso por configurar"}
+              </span>)}
+              {module.id === "mediacion" && (mediation.status === "ready" || mediation.status === "anonymous" || mediation.status === "expired" ? (
+                <Link href={mediationModule.href} className="workspace-module-link">
+                  {mediation.status === "ready" ? "Abrir Mediación" : "Entrar a Mediación"} <WorkspaceIcon name="arrow" className="size-4" />
+                </Link>
+              ) : <span className="mt-4 block text-sm font-medium text-slate-600">
+                {mediation.status === "denied" ? "Acceso restringido" : mediation.status === "unavailable" ? "Conexión no disponible" : "Acceso por configurar"}
               </span>)}
             </article>
           ))}

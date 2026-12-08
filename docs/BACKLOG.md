@@ -1,12 +1,13 @@
 # Backlog
 
-El objetivo interno es verificar ambos módulos durante el primer mes. El trabajo específico de los demás servicios queda en el portafolio posterior. [Matriz de requisitos](REQUIREMENTS.md)
+La validación operativa prioriza continuar Gestoría Vehicular y arrancar Mediación. Las prioridades del primer mes se conservan como referencia del arranque. [Acuerdos del 8 de diciembre](VALIDACION-OPERATIVA-2026-12-08.md). [Matriz de requisitos](REQUIREMENTS.md)
 
 | Estado | Trabajo |
 | --- | --- |
 | Confirmado | Definir usuarios, membresías de cuenta, perfiles, permisos y reglas de auditoría. Implementar y probar el aislamiento multicliente. |
 | Prioridad 1 · En curso | Completar Gestoría Vehicular. El candidato implementa captura, seguimiento por trámite, revisión, archivos, registro económico y conclusión. Quedan los catálogos autorizados, la gestión de perfiles y reasignaciones, las reglas por cuenta y la aceptación en AWS. |
-| Prioridad 2 · En curso | Implementar Asistencia Legal Automovilística. Cabina cubre recepción, asignación manual, contacto, bitácora de detención y turnado. Quedan directorio, reglas de plazos y seguimiento de Coordinación hasta el cierre. [Cabina](CABINA-ASISTENCIA.md) |
+| En validación | Continuar Asistencia Legal Automovilística. Cabina cubre recepción, asignación manual, contacto, bitácora de detención y turnado. Quedan directorio, reglas de plazos y seguimiento de Coordinación hasta el cierre. [Cabina](CABINA-ASISTENCIA.md) |
+| Prioridad inmediata · En curso | Mediación. Apertura y consulta implementadas. Continúan asignación, documentos, conciliación, convenio, registro y conclusión. |
 | Confirmado | Implementar PWA instalable, bandeja de avisos, tareas, recordatorios y push condicionado a permisos y compatibilidad. |
 | Confirmado | Incorporar gestión de expedientes, fotos a PDF, API autorizada, importación y exportaciones por cliente. |
 | Confirmado | Preparar entorno de pruebas y producción en AWS, seguridad, monitoreo, prueba de capacidad y restauración de respaldos. |

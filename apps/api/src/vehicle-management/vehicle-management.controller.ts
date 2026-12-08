@@ -23,6 +23,8 @@ import {
   vehicleDocumentChecklistSchema,
   vehicleManagementCaptureSchema,
   vehicleManagementReferenceSchema,
+  vehicleManagementSearchTextSchema,
+  vehicleManagementSearchSectionSchema,
   vehicleManagementTraySchema,
   vehicleAttachmentInputSchema,
   vehicleOperationActionSchema,
@@ -146,12 +148,16 @@ export class VehicleManagementController {
     @Query("after") after: unknown,
     @Query("bandeja") tray: unknown,
     @Query("referencia") reference: unknown,
+    @Query("buscar") search: unknown,
+    @Query("grupo") section: unknown,
   ) {
     const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
     const cursor = validated(uuid.optional(), after, "El cursor debe ser un UUID.");
     const filter = {
       tray: validated(vehicleManagementTraySchema.optional(), tray, "Elige una bandeja válida."),
       reference: validated(vehicleManagementReferenceSchema.optional(), reference, "Escribe un folio o identificador válido."),
+      search: validated(vehicleManagementSearchTextSchema.optional(), search, "Escribe entre 2 y 120 caracteres para buscar."),
+      searchSection: validated(vehicleManagementSearchSectionSchema.optional(), section, "Elige un grupo de búsqueda válido."),
     };
     return this.access.listCaptures(request.identity, accountId, cursor, filter);
   }

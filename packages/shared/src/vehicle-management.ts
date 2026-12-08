@@ -72,7 +72,8 @@ export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", 
 const optionalText = (max: number) => z.string().trim().max(max).transform((value) => value || undefined).optional();
 
 // GESTORIA!A12:D12, A20:C21 y A28:A34.
-export const vehicleManagementPhoneSchema = z.string().trim().regex(/^[0-9]{10}$/);
+export const vehicleManagementPhoneSchema = z.string().trim().regex(/^[0-9]{10}$/)
+  .refine((phone) => !/^([0-9])\1{9}$/.test(phone), "Escribe un teléfono de 10 dígitos distinto de un número de relleno.");
 export const vehicleManagementProceduresSchema = z.array(z.enum(vehicleProcedureTypes)).min(1).max(6);
 export const vehicleManagementVehicleSchema = z.object({
   vin: z.string().trim().min(1),
@@ -93,6 +94,7 @@ export const vehicleManagementCaptureSchema = z.object({
   notes: optionalText(4_000),
   vehicle: vehicleManagementVehicleSchema,
   entity: z.enum(vehicleManagementEntities),
+  municipality: optionalText(100),
   procedures: vehicleManagementProceduresSchema,
 });
 
@@ -101,6 +103,10 @@ export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSc
 export const vehicleManagementFolioSchema = z.string().regex(/^GV-[0-9]{4}-[0-9]{7,10}$/);
 export const vehicleManagementReferenceSchema = z.string().trim().toUpperCase()
   .pipe(z.union([vehicleManagementFolioSchema, z.uuid()]));
+export const vehicleManagementSearchTextSchema = z.string().trim().min(2).max(120);
+export const vehicleManagementSearchSectionSchema = z.enum(["todos", "cliente", "vehiculo", "tramite"]);
+export type VehicleManagementSearchSection = z.infer<typeof vehicleManagementSearchSectionSchema>;
+
 export const vehicleManagementTraySchema = z.enum(["mis", "comun", "revision"]);
 
 // GESTORIA!A38:A46 y B37:E37.
@@ -110,8 +116,10 @@ export const vehicleDocumentKinds = [
 ] as const;
 export const vehicleDocumentReceiptSchema = z.strictObject({
   kind: z.enum(vehicleDocumentKinds),
-  status: z.enum(["original", "copia", "sin_entregar"]),
+  status: z.enum(["original", "copia", "sin_entregar", "observacion"]),
   notes: z.string().trim().max(500),
+}).refine(({ kind, status, notes }) => status !== "observacion" || (kind === "factura" && notes.length > 0), {
+  path: ["notes"], message: "Escribe la observación de la factura.",
 }).refine(({ kind, status, notes }) => status === "sin_entregar" ||
   (kind !== "identificacion" && kind !== "tenencia") || notes.length > 0, {
   path: ["notes"], message: "Indica el documento recibido o los años de tenencia en observaciones.",
@@ -128,7 +136,9 @@ export const vehicleManagementCapturePageSchema = z.object({
     review: z.literal(true).optional(),
     closed: z.literal(true).optional(),
     clientName: z.string().nullable(),
+    vehicle: z.object({ vin: z.string(), plate: z.string().nullable(), vinCount: z.number().int().positive() }).optional(),
     entity: z.string(),
+    municipality: z.string().optional(),
     procedures: z.array(z.string()),
     createdAt: z.iso.datetime(),
     revision: z.number().int().nonnegative(),
