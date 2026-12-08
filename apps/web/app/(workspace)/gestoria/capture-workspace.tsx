@@ -20,7 +20,6 @@ const statusMessages: Record<number, string> = {
 const secondaryButton = "rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900 disabled:opacity-60";
 const detailTabs = [
   { key: "datos", label: "Datos del expediente" },
-  { key: "documentos", label: "Documentos" },
   { key: "seguimiento", label: "Seguimiento" },
 ] as const;
 
@@ -40,6 +39,7 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
 }) {
   const [view, setView] = useState<"lista" | "nueva" | "detalle" | "revision">(initialView);
   const [detail, setDetail] = useState<(typeof detailTabs)[number]["key"]>("datos");
+  const [documentsOpen, setDocumentsOpen] = useState(false);
   const [record, setRecord] = useState<StoredCapture>();
   const [reviewId, setReviewId] = useState<string>();
   const [message, setMessage] = useState<string>();
@@ -75,6 +75,7 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: claimRevision }),
       } : undefined));
       setDetail("datos");
+      setDocumentsOpen(false);
       setView("detalle");
       if (claim) setMessage("El expediente quedó a tu cargo.");
     } catch (error) {
@@ -217,16 +218,21 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
               lockedProcedures={Boolean(record.procedureStages?.length)}
               onSave={(capture, id) => save(capture, id, record)} />
           </div>
-          <div hidden={detail !== "documentos"}>
-            <p className="mt-4 text-sm text-slate-700">Registra cómo recibiste los documentos. Puedes adjuntar sus archivos en esta misma sección.</p>
-            <DocumentChecklist key={record.caseId} initial={record.documents ?? []} updatedAt={record.documentsUpdatedAt} disabled={busy || Boolean(record.closedAt)}
-              onSave={(documents) => saveDocuments(record, documents)} />
-          </div>
-          {detail !== "datos" && (
-            <OperationPanel key={`${record.caseId}:${detail}`} path={`${resource}/${record.caseId}`}
-              section={detail === "documentos" ? "archivos" : "seguimiento"} captureRevision={record.revision} disabled={busy}
+          {detail === "seguimiento" && (
+            <OperationPanel key={`seguimiento:${record.caseId}`} path={`${resource}/${record.caseId}`}
+              section="seguimiento" captureRevision={record.revision} disabled={busy}
               onBusy={setSaving} onChanged={(previousRevision, operation) => updateOperation(record.caseId, previousRevision, operation)} />
           )}
+          <details key={`documentos:${record.caseId}`} hidden={detail !== "datos"} className="mt-5 rounded-xl border border-slate-200 bg-white p-4"
+            onToggle={(event) => setDocumentsOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer font-semibold">Documentos y factura</summary>
+            <DocumentChecklist initial={record.documents ?? []} updatedAt={record.documentsUpdatedAt} disabled={busy || Boolean(record.closedAt)}
+              onSave={(documents) => saveDocuments(record, documents)} />
+            {documentsOpen && detail === "datos" && (
+              <OperationPanel path={`${resource}/${record.caseId}`} section="archivos" captureRevision={record.revision} disabled={busy}
+                onBusy={setSaving} onChanged={(previousRevision, operation) => updateOperation(record.caseId, previousRevision, operation)} />
+            )}
+          </details>
           <AssignmentHistory key={record.caseId} resource={resource} caseId={record.caseId} />
         </section>
       )}

@@ -58,7 +58,7 @@ async function proxy(request: Request, { params }: Context) {
   const url = new URL(id.success ? `${path}/${id.data}${suffix}` : path, base);
   if (method === "GET" && (isCollection || operationHistory)) {
     const query = new URL(request.url).searchParams;
-    for (const key of operationHistory ? ["antes"] : ["after", "bandeja", "referencia"]) {
+    for (const key of operationHistory ? ["antes"] : ["after", "bandeja", "referencia", "buscar", "grupo"]) {
       const values = query.getAll(key);
       if (values.length > 1) return new Response(null, { status: 400, headers: cacheHeaders });
       if (values.length === 1) url.searchParams.set(key, values[0]);

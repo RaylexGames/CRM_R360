@@ -1,5 +1,7 @@
 # Matriz de trazabilidad
 
+[Comentarios de validación operativa del 8 de diciembre](VALIDACION-OPERATIVA-2026-12-08.md).
+
 ## Fuentes
 
 - [DESARROLLO SISTEMA V2.xlsx](<fuentes/DESARROLLO SISTEMA V2.xlsx>), original de 14 hojas. SHA-256 `7753441ea46714ccee92a9811fea5141cfb8284513260683a49770afdafd7fe5`.
@@ -15,8 +17,8 @@ Las referencias pertenecen a la hoja `GESTORIA`. La columna de aceptación descr
 
 | ID | Fuente | Requisito y aceptación | Estado |
 | --- | --- | --- | --- |
-| GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Captura y persistencia de nombre y correo del reportante, teléfono de 10 dígitos, origen de pago y observaciones. La bandeja muestra fecha de alta y folio automático, con búsqueda exacta. Pendientes el catálogo de clientes corporativos y los identificadores de cliente. |
-| GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. El responsable del proyecto confirmó que un gestor puede crear y administrar varios trámites. Municipio, catálogo de gestores y reasignación de gestor (C25 de la copia recibida) pendientes. |
+| GV-01 | A4:B17 | Guardar datos de cliente y generar fecha y folio `GV-AÑO-CONSECUTIVO`. Seleccionar persona moral y recuperar su ID/RFC, o capturar persona física y generar ID. Capturar reportante, teléfono, correo, origen de pago y observaciones. | Captura y persistencia de nombre y correo del reportante, teléfono de 10 dígitos, origen de pago y observaciones. La bandeja muestra fecha de alta y folio automático, con búsqueda por varios campos. Pendientes el catálogo de clientes corporativos y los identificadores de cliente. |
+| GV-02 | A20:C25, A75:A86, C75:C106 | Seleccionar de 1 a 6 trámites del catálogo y mostrar lo seleccionado. Elegir entidad, municipio y gestor autorizado. | Validación de cantidad y tipo implementada. El Excel aporta 12 tipos y 32 entidades. El responsable del proyecto confirmó que un gestor puede crear y administrar varios trámites. Municipio en texto disponible. Catálogo de municipios, padrón de gestores y reasignación de gestor (C25 de la copia recibida) pendientes. |
 | GV-03 | A28:B34 | Capturar serie o VIN obligatorio y placa opcional, marca, modelo, año y propietario. | Captura y persistencia de VIN, placa, marca, modelo, año y propietario. Las dos filas de propietario se representan con un campo mientras se confirma si son equivalentes. |
 | GV-04 | A37:F46, A62:A65 | Registrar original, copia o sin entregar con observaciones. Detallar identificación y años de tenencia. Adjuntar archivos y comprobante de depósito. | El gestor responsable puede guardar las nueve categorías, cargar archivos privados y vincular el comprobante de depósito en un pago. Pendientes las reglas de completitud por trámite. |
 | GV-05 | A48:B48, E75:E84, A59:C64 | Seleccionar estatus del catálogo y registrar historial con fecha, usuario y movimiento. Verificar expediente completo y conclusión. | El candidato permite avanzar por trámite, revisar evidencias, entregar, concluir y reabrir. Conserva identidad, fecha y motivo. Pendientes la validación de condiciones específicas y la identificación nominal visible. |
@@ -45,7 +47,7 @@ El primer tramo, de recepción al turnado de Cabina, está descrito en el [recor
 | MONITOREO | Filas 6–24. Personas, domicilio, recuperación de daños, pagos y facturación. | Reglas de parcialidades y responsabilidades. |
 | SEGUIMIENTO LEGAL | Filas 1–174. Búsqueda operativa, supervisión, actuaciones, llamadas, fianzas, cauciones, recuperaciones, pagos, cierre y diligencias. | Transiciones, soportes, vistos buenos y tabuladores. |
 | DEFENSA Y REC CIVIL | Filas 8–63. Siniestro, demanda, actuaciones, tercero, vehículo y expedientes. | Portafolio posterior. |
-| MEDIACIÓN | Filas 8–38. Asignación, documentos, conciliación, identificación, registro y cierre. | Portafolio posterior. |
+| MEDIACIÓN | Filas 8–38. Siniestro, personas, vehículos, asignación, documentos, conciliación, identificación, registro y cierre. | Alta, folio y consulta en el primer incremento. Seguimiento posterior pendiente. |
 | APODERADO LEGAL | Hoja vacía. | Pendiente de definición. |
 | ROBO | Hoja vacía. | Pendiente de definición. |
 | LOCALIZACIÓN DE VEHÍCULO ROBADO | Hoja vacía. | Pendiente de definición. |

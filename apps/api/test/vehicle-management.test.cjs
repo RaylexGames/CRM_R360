@@ -291,6 +291,9 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route, { method: "POST", bearer: token, body: capture }), 400);
   assert.equal(await getStatus(route, { method: "POST", bearer: reviewToken, body: capture, key: caseId }), 403);
 
+  for (const reporterPhone of ["0000", "0000000000", "1111111111"]) {
+    assert.equal(await getStatus(route, { method: "POST", bearer: token, body: { ...capture, reporterPhone }, key: randomUUID() }), 400);
+  }
   const created = await request(route, { method: "POST", bearer: token, body: capture, key: caseId });
   assert.equal(created.status, 201);
   assert.equal(created.headers.get("cache-control"), "no-store");
@@ -376,7 +379,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const reClaim = await claim(caseId, token);
   assert.equal((await reClaim.json()).revision, 1);
   assert.equal(await getStatus(route + "/" + caseId, { bearer: secondToken }), 404);
-  const correction = { revision: 1, capture: { ...capture, clientName: "Nombre ficticio corregido", procedures: multipleProcedures } };
+  const correction = { revision: 1, capture: { ...capture, clientName: "Nombre ficticio corregido", municipality: "Municipio Sintético", procedures: multipleProcedures } };
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: secondToken, body: correction }), 404);
   assert.equal(await getStatus(route + "/" + caseId, { method: "PATCH", bearer: reviewToken, body: correction }), 403);
   const updated = await request(route + "/" + caseId, { method: "PATCH", bearer: token, body: correction });
@@ -395,6 +398,34 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const byUuid = await request(route + "?referencia=" + caseId.toUpperCase(), { bearer: token });
   assert.equal((await byUuid.json()).items[0].folio, initial.folio);
 
+  const findMatches = async (search, group, bearer = token) => {
+    const params = new URLSearchParams({ buscar: search, grupo: group });
+    const response = await request(route + "?" + params, { bearer });
+    assert.equal(response.status, 200);
+    return (await response.json()).items;
+  };
+  assert.deepEqual((await findMatches("ficticio CORREGIDO", "cliente")).map((item) => item.caseId), [caseId]);
+  assert.equal((await findMatches("ficticio CORREGIDO", "cliente", secondToken)).length, 0);
+  assert.equal((await findMatches("ficticio CORREGIDO", "vehiculo")).length, 0);
+  assert.equal((await findMatches("cipio Sint", "tramite"))[0].municipality, correction.capture.municipality);
+  assert.equal((await findMatches("%%", "todos")).length, 0);
+
+  const byVin = await findMatches(capture.vehicle.vin.toLowerCase(), "vehiculo");
+  const ownedCount = results[0].status === 200 ? 2 : 1;
+  assert.equal(byVin.length, ownedCount);
+  assert.ok(byVin.every((item) => item.vehicle.vinCount === ownedCount));
+  const related = { tenantId_caseId: { tenantId, caseId: remaining[0] } };
+  await database.vehicleManagementCapture.update({
+    where: related, data: { ownerIssuer: issuer, ownerSubject: gestora, vin: capture.vehicle.vin.toLowerCase() },
+  });
+  const repetitions = await findMatches(capture.vehicle.vin.toUpperCase(), "vehiculo");
+  assert.equal(repetitions.length, ownedCount + 1);
+  assert.ok(repetitions.every((item) => item.vehicle.vinCount === ownedCount + 1));
+  await database.vehicleManagementCapture.update({
+    where: related, data: { ownerIssuer: null, ownerSubject: null, vin: capture.vehicle.vin },
+  });
+
+
   const documents = [
     { kind: "factura", status: "original", notes: "" },
     { kind: "identificacion", status: "copia", notes: "Identificación de prueba" },
@@ -402,6 +433,10 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   ];
   const documentsRoute = route + "/" + caseId + "/documentos";
   const docOptions = { method: "PATCH", bearer: token, body: { revision: revised.revision, documents } };
+  const invoiceNote = { kind: "factura", status: "observacion", notes: "Verificar con el cliente" };
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [{ ...invoiceNote, notes: "" }] } }), 400);
+  assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [{ ...invoiceNote, kind: "carta_factura" }] } }), 400);
+
   assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [documents[0], documents[0]] } }), 400);
   assert.equal(await getStatus(documentsRoute, { ...docOptions, body: { ...docOptions.body, documents: [{ ...documents[1], notes: "" }] } }), 400);
   assert.equal(await getStatus(documentsRoute, { ...docOptions, bearer: reviewToken }), 403);

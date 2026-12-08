@@ -3,6 +3,8 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { CaseService as CaseServiceKind, Prisma } from "@r360/database";
 import {
   vehicleManagementCaptureSchema,
+  vehicleProcedureTypes,
+  type VehicleManagementSearchSection,
   type vehicleManagementTraySchema,
   type VehicleDocumentReceipt,
   type VehicleManagementCapturePage,
@@ -17,14 +19,39 @@ const captureOmit = { creationFingerprint: true, ownerIssuer: true, ownerSubject
 const unassigned = { ownerIssuer: null, ownerSubject: null };
 
 type Actor = { issuer: string; subject: string };
-export type CaptureListFilter = { tray?: z.infer<typeof vehicleManagementTraySchema>; reference?: string; reviewAccess?: boolean };
+export type CaptureListFilter = {
+  tray?: z.infer<typeof vehicleManagementTraySchema>;
+  reference?: string;
+  search?: string;
+  searchSection?: VehicleManagementSearchSection;
+  reviewAccess?: boolean;
+};
 
 function owner(actor: Actor) {
   return { ownerIssuer: actor.issuer, ownerSubject: actor.subject };
 }
 
+function captureSearch(search: string, section: VehicleManagementSearchSection, actor: Actor): Prisma.VehicleManagementCaptureWhereInput {
+  const match = { contains: search.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } as const;
+  const filters: Prisma.VehicleManagementCaptureWhereInput[] = [];
+  const include = (group: VehicleManagementSearchSection) => section === "todos" || section === group;
+
+  if (include("tramite")) {
+    const procedures = vehicleProcedureTypes.filter((procedure) => procedure.toLowerCase().includes(search.toLowerCase()));
+    filters.push({ folio: match }, { entity: match }, { municipality: match }, { procedures: { hasSome: [...procedures] } });
+    if (z.uuid().safeParse(search).success) filters.push({ caseId: search.toLowerCase() });
+  }
+  if (include("cliente")) filters.push({
+    ...owner(actor), OR: [{ clientName: match }, { reporterName: match }, { reporterPhone: match }, { reporterEmail: match }],
+  });
+  if (include("vehiculo")) filters.push({
+    ...owner(actor), OR: [{ vin: match }, { plate: match }, { vehicleBrand: match }, { vehicleModel: match }, { ownerName: match }],
+  });
+  return { OR: filters };
+}
+
 function parseCapture(input: unknown) {
-  const { vehicle, reporterName, reporterEmail, paymentSource, notes, ...capture } = vehicleManagementCaptureSchema.parse(input);
+  const { vehicle, reporterName, reporterEmail, paymentSource, notes, municipality, ...capture } = vehicleManagementCaptureSchema.parse(input);
   return {
     ...capture,
     vin: vehicle.vin,
@@ -33,6 +60,7 @@ function parseCapture(input: unknown) {
     reporterEmail: reporterEmail ?? null,
     paymentSource: paymentSource ?? null,
     notes: notes ?? null,
+    municipality: municipality ?? null,
     vehicleBrand: vehicle.brand ?? null,
     vehicleModel: vehicle.model ?? null,
     vehicleYear: vehicle.year ?? null,
@@ -51,6 +79,7 @@ function fingerprint(capture: CaptureFields) {
   ];
   // Conserva la huella anterior para reintentar altas hechas antes de estos campos.
   const fields = additional.some((value) => value !== null) ? [...initial, additional] : initial;
+  if (capture.municipality) fields.push(capture.municipality);
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
@@ -240,7 +269,11 @@ export class VehicleManagementService {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
         ...(reference && !byFolio ? { id: reference.toLowerCase() } : {}),
-        vehicleManagementCapture: { is: { ...(reviewTray ? { awaitingReview: true } : { OR: visibility }), ...(byFolio ? { folio: reference } : {}) } },
+        vehicleManagementCapture: { is: {
+          ...(reviewTray ? { awaitingReview: true } : { OR: visibility }),
+          ...(byFolio ? { folio: reference } : {}),
+          ...(filter.search ? { AND: captureSearch(filter.search, filter.searchSection ?? "todos", actor) } : {}),
+        } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...(after ? { cursor: { tenantId_id: { tenantId, id: after } }, skip: 1 } : {}),
@@ -248,19 +281,37 @@ export class VehicleManagementService {
       select: {
         id: true,
         createdAt: true,
-        vehicleManagementCapture: { select: { folio: true, clientName: true, entity: true, procedures: true, revision: true, ownerIssuer: true, closedAt: true } },
+        vehicleManagementCapture: { select: { folio: true, clientName: true, entity: true, municipality: true, procedures: true, revision: true, ownerIssuer: true, closedAt: true, vin: true, plate: true } },
       },
     });
     const page = rows.slice(0, pageSize);
+    const vins = filter.search && !reviewTray
+      ? [...new Set(page.flatMap(({ vehicleManagementCapture: capture }) => capture?.ownerIssuer ? [capture.vin.toUpperCase()] : []))] : [];
+    const counts = new Map<string, number>();
+    if (vins.length) {
+      const groups = await client.vehicleManagementCapture.groupBy({
+        by: ["vin"],
+        where: { tenantId, ...owner(actor), vin: { in: vins, mode: "insensitive" } },
+        _count: true,
+      });
+      for (const { vin, _count } of groups) {
+        const key = vin.toUpperCase();
+        counts.set(key, (counts.get(key) ?? 0) + _count);
+      }
+    }
     return {
       items: page.flatMap(({ id, createdAt, vehicleManagementCapture: capture }) => capture ? [{
         caseId: id,
         folio: capture.folio,
         createdAt: createdAt.toISOString(),
         clientName: reviewTray || capture.ownerIssuer === null ? null : capture.clientName,
+        ...(filter.search && !reviewTray && capture.ownerIssuer ? {
+          vehicle: { vin: capture.vin, plate: capture.plate, vinCount: counts.get(capture.vin.toUpperCase()) ?? 1 },
+        } : {}),
         ...(reviewTray ? { review: true as const } : {}),
         ...(capture.closedAt ? { closed: true as const } : {}),
         entity: capture.entity,
+        ...(capture.municipality && { municipality: capture.municipality }),
         procedures: capture.procedures,
         revision: capture.revision,
       }] : []),

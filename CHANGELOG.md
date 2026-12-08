@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Validación operativa · 8 de diciembre de 2026
+
+- Gestoría amplía la búsqueda por cliente, vehículo y trámite, muestra el conteo de VIN de expedientes propios y permite capturar municipio. La factura queda al inicio de los documentos bajo una sección plegable.
+- Mediación incorpora apertura, búsqueda y consulta de expedientes con permisos por cuenta.
+
 ## Mes 1 · Inicio de sesión después de salir
 
 - R360 limpia las cookies de sesión y de inicio pendiente al salir. Cada inicio de sesión explícito pide autenticarse de nuevo en Cognito.

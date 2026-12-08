@@ -15,7 +15,7 @@
     "test:e2e": "playwright test",
     "db:migrate": "pnpm --filter @r360/database migrate",
     "db:status": "pnpm --filter @r360/database migrate:status",
-    "test:integration": "pnpm --filter @r360/api exec node --test test/vehicle-management.test.cjs test/automotive-assistance.test.cjs"
+    "test:integration": "pnpm --filter @r360/api exec node --test test/vehicle-management.test.cjs test/automotive-assistance.test.cjs test/mediation.test.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

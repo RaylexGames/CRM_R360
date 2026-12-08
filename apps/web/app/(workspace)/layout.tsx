@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { readAssistance } from "../../lib/assistance";
-import { assistanceModule, canNavigateToGestoria, gestoriaModule, readWorkspace } from "../../lib/workspace";
+import { readMediation } from "../../lib/mediation";
+import { assistanceModule, canNavigateToGestoria, gestoriaModule, mediationModule, readWorkspace } from "../../lib/workspace";
 import { isApiReady } from "../health";
 import { WorkspaceIcon } from "./workspace-icons";
 import { WorkspaceBreadcrumbs, WorkspaceNavigation } from "./workspace-nav";
@@ -19,10 +20,11 @@ async function ApiStatus() {
 
 export default async function WorkspaceLayout({ children }: { children: ReactNode }) {
   await connection();
-  const [access, assistance] = await Promise.all([readWorkspace(), readAssistance()]);
+  const [access, assistance, mediation] = await Promise.all([readWorkspace(), readAssistance(), readMediation()]);
   const systems = [];
   if (canNavigateToGestoria(access)) systems.push(gestoriaModule);
   if (assistance.status === "ready") systems.push(assistanceModule);
+  if (mediation.status === "ready") systems.push(mediationModule);
   const signedIn = access.status === "ready" || access.status === "denied" || access.status === "unavailable";
   const canSearch = access.status === "ready" && access.panel.canRead;
   return (
@@ -45,9 +47,9 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           <WorkspaceBreadcrumbs />
           {canSearch && (
             <form action="/gestoria" className="workspace-search">
-              <label className="sr-only" htmlFor="workspace-folio">Buscar expedientes por folio</label>
-              <input id="workspace-folio" name="folio" placeholder="Buscar por folio" maxLength={36} required />
-              <button className="workspace-search-button" type="submit" aria-label="Buscar por folio"><WorkspaceIcon name="search" /></button>
+              <label className="sr-only" htmlFor="workspace-folio">Buscar expedientes de Gestoría</label>
+              <input id="workspace-folio" name="buscar" placeholder="Buscar folio, VIN o cliente" minLength={2} maxLength={120} required />
+              <button className="workspace-search-button" type="submit" aria-label="Buscar en Gestoría"><WorkspaceIcon name="search" /></button>
             </form>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-3">

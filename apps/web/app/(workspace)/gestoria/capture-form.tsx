@@ -33,6 +33,7 @@ export interface StoredCapture {
   vehicleYear: string | null;
   ownerName: string | null;
   entity: string;
+  municipality?: string | null;
   procedures: string[];
 }
 
@@ -72,17 +73,19 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
         ownerName: values.get("ownerName"),
       },
       entity: values.get("entity"),
+      municipality: values.get("municipality"),
       procedures: lockedProcedures ? initial?.procedures : values.getAll("procedures"),
     });
     const labels = {
       clientName: "Revisa el nombre del cliente.",
-      reporterPhone: "Escribe un teléfono de 10 dígitos.",
+      reporterPhone: "Escribe un teléfono de 10 dígitos distinto de un número de relleno.",
       reporterName: "Revisa el nombre de quien reporta.",
       reporterEmail: "Revisa el correo de quien reporta.",
       paymentSource: "Selecciona un tipo de pago del catálogo.",
       notes: "Revisa las observaciones.",
       vehicle: "Revisa el VIN y los datos del vehículo.",
       entity: "Selecciona una entidad.",
+      municipality: "Revisa el municipio o la alcaldía.",
       procedures: "Selecciona entre uno y seis trámites.",
     };
     if (!result.success) {
@@ -142,7 +145,7 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
       <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
         <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
-        <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" required /></label>
+        <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} required /></label>
         {compact ? (
           <details className="sm:col-span-2">
             <summary className="cursor-pointer font-semibold text-teal-900">Contacto adicional, pago y observaciones</summary>
@@ -170,6 +173,7 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
             {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
           </select>
         </div>
+        <label>Municipio o alcaldía<input className={inputStyle} name="municipality" defaultValue={initial?.municipality ?? ""} maxLength={100} /></label>
         <p className="text-sm text-slate-700 sm:col-span-2">{lockedProcedures ? "Trámites en seguimiento" : "Selecciona entre uno y seis."}</p>
         {vehicleProcedureTypes.map((procedure) => (
           <label key={procedure} className="flex items-start gap-3">

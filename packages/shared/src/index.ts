@@ -23,6 +23,9 @@ export {
   vehicleManagementPhoneSchema,
   vehicleManagementProceduresSchema,
   vehicleManagementReferenceSchema,
+  vehicleManagementSearchTextSchema,
+  vehicleManagementSearchSectionSchema,
+  type VehicleManagementSearchSection,
   vehicleManagementTraySchema,
   vehicleManagementVehicleSchema,
   vehicleProcedureStates,
@@ -48,3 +51,5 @@ export {
 } from "./vehicle-operation.js";
 
 export * from "./automotive-assistance.js";
+
+export * from "./mediation.js";
