@@ -105,6 +105,7 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   assert.equal(stored.vin, capture.vehicle.vin);
   assert.equal(stored.plate, null);
   assert.equal(await gestor.findCapture(otherId, created.id), null);
+  assert.equal(stored.clientType, null);
   await assert.rejects(
     () => gestor.createCapture(ownerId, randomUUID(), { ...capture, procedures: [] }),
     { name: "ZodError" },
@@ -176,9 +177,38 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   assert.deepEqual(await access.createCapture(creator, ownerId, authorizedCapture.id, capture), authorizedCapture);
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
 
+  const business = { ...capture, clientType: "moral", clientName: "Empresa ficticia", clientRfc: "rzz010101ab1" };
+  const businessRequest = randomUUID();
+  const company = await access.createCapture(creator, ownerId, businessRequest, business);
+  assert.equal(company.vehicleManagementCapture.clientRfc, "RZZ010101AB1");
+  assert.deepEqual(await access.createCapture(creator, ownerId, businessRequest, {
+    ...business, clientRfc: " RZZ010101AB1 ",
+  }), company);
+  await assert.rejects(
+    () => access.createCapture(creator, ownerId, businessRequest, { ...business, clientRfc: "RZZ010101AB2" }),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(() => access.findCapture(gestorIdentity, otherId, company.id), denied);
+
+  const available = await access.listCaptures(gestorIdentity, ownerId, undefined, { tray: "comun" });
+  const companySummary = available.items.find(({ caseId }) => caseId === company.id);
+  assert.equal(companySummary?.clientName, null);
+  assert.equal(Object.hasOwn(companySummary, "clientRfc"), false);
+
+  const claimedCompany = await access.claimCapture(gestorIdentity, ownerId, company.id, 0);
+  const preserved = await access.correctCapture(gestorIdentity, ownerId, company.id, claimedCompany.revision, {
+    ...capture, clientName: business.clientName,
+  });
+  assert.equal(preserved.clientRfc, "RZZ010101AB1");
+  const individual = await access.correctCapture(gestorIdentity, ownerId, company.id, preserved.revision, {
+    ...capture, clientType: "fisica", clientCurp: "xexx010101hdfxxx09",
+  });
+  assert.equal(individual.clientType, "fisica");
+  assert.equal(individual.clientRfc, null);
+  assert.equal(individual.clientCurp, "XEXX010101HDFXXX09");
   await database.tenantMembership.updateMany({ where: { tenantId: ownerId, ...reviewer }, data: { active: false } });
   await assert.rejects(() => access.findCapture(reviewer, ownerId, created.id), denied);
-  assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
+  assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 4);
 });
 
 test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t) => {

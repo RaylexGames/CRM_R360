@@ -46,6 +46,9 @@ model VehicleManagementCapture {
   caseId        String   @map("case_id") @db.Uuid
   folio         String   @default("")
   clientName    String   @map("client_name")
+  clientType    String?  @map("client_type")
+  clientCurp    String?  @map("client_curp")
+  clientRfc     String?  @map("client_rfc")
   reporterPhone String   @map("reporter_phone")
   reporterName  String?  @map("reporter_name")
   reporterEmail String?  @map("reporter_email")

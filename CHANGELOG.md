@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Identificación del cliente en Gestoría
+
+- El alta distingue persona física con nombre y CURP y persona moral con razón social y RFC. El formulario y la API validan el formato de la identificación.
+- Los expedientes anteriores se pueden corregir y clasificar desde su ficha. Las bandejas no incluyen la CURP ni el RFC.
+
 ## Validación operativa · 8 de diciembre de 2026
 
 - Gestoría amplía la búsqueda por cliente, vehículo y trámite, muestra el conteo de VIN de expedientes propios y permite capturar municipio. La factura queda al inicio de los documentos bajo una sección plegable.

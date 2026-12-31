@@ -4,7 +4,9 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import {
   type VehicleDocumentReceipt,
   type VehicleManagementCapture,
+  type VehicleManagementClientType,
   vehicleManagementCaptureSchema,
+  vehicleManagementClientTypeSchema,
   vehicleManagementEntities,
   vehicleManagementPaymentSources,
   vehicleProcedureTypes,
@@ -21,6 +23,9 @@ export interface StoredCapture {
   procedureStages?: string[];
   revision: number;
   clientName: string;
+  clientType?: VehicleManagementClientType | null;
+  clientCurp?: string | null;
+  clientRfc?: string | null;
   reporterPhone: string;
   reporterName: string | null;
   reporterEmail: string | null;
@@ -47,6 +52,7 @@ interface Props {
 
 export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSave }: Props) {
   const id = useId();
+  const [clientType, setClientType] = useState(initial?.clientType ?? "");
   const [message, setMessage] = useState<{ valid: boolean; text: string }>();
 
   const [pending, setPending] = useState(false);
@@ -59,6 +65,9 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
     const values = new FormData(event.currentTarget);
     const result = vehicleManagementCaptureSchema.safeParse({
       clientName: values.get("clientName"),
+      clientType: clientType || undefined,
+      clientCurp: values.get("clientCurp") || undefined,
+      clientRfc: values.get("clientRfc") || undefined,
       reporterPhone: values.get("reporterPhone"),
       reporterName: values.get("reporterName"),
       reporterEmail: values.get("reporterEmail"),
@@ -78,6 +87,9 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
     });
     const labels = {
       clientName: "Revisa el nombre del cliente.",
+      clientType: "Selecciona el tipo de cliente.",
+      clientCurp: "Escribe una CURP de 18 caracteres con el formato correspondiente.",
+      clientRfc: "Escribe un RFC de 12 caracteres de persona moral.",
       reporterPhone: "Escribe un teléfono de 10 dígitos distinto de un número de relleno.",
       reporterName: "Revisa el nombre de quien reporta.",
       reporterEmail: "Revisa el correo de quien reporta.",
@@ -144,7 +156,28 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
       }}>
       <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
-        <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
+        <label>Tipo de cliente
+          <select className={inputStyle} name="clientType" value={clientType} required={!initial}
+            onChange={(event) => {
+              const selected = vehicleManagementClientTypeSchema.safeParse(event.target.value);
+              setClientType(selected.success ? selected.data : "");
+            }}>
+            <option value="" disabled>{initial && !initial.clientType ? "Sin clasificar" : "Selecciona el tipo de cliente"}</option>
+            <option value="fisica">Persona física</option>
+            <option value="moral">Persona moral</option>
+          </select>
+        </label>
+        <label>{clientType === "moral" ? "Razón social" : "Nombre del cliente"}
+          <input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required />
+        </label>
+        {clientType === "fisica" && (
+          <label>CURP<input className={inputStyle} name="clientCurp" defaultValue={initial?.clientCurp ?? ""}
+            autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={18} required /></label>
+        )}
+        {clientType === "moral" && (
+          <label>RFC<input className={inputStyle} name="clientRfc" defaultValue={initial?.clientRfc ?? ""}
+            autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} required /></label>
+        )}
         <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} required /></label>
         {compact ? (
           <details className="sm:col-span-2">

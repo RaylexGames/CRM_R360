@@ -10,7 +10,7 @@ Las pestañas siguen el orden habitual de trabajo. En **Datos del expediente** s
 | --- | --- | --- | --- |
 | Reporte o folio | A4:B4, A17 | Se genera al guardar. Formato `GV-2026-0000001`. El mismo intento recupera el mismo folio. Se adopta un consecutivo por cuenta y año, con corte en Ciudad de México. | Sí |
 | Fecha de apertura | A14:C14 | El sistema registra la fecha. La bandeja la muestra en horario de Ciudad de México. | Sí |
-| Tipo de cliente, nombre, ID, RFC, CURP | A5:C10 | Persona física por captura manual. Persona moral desde catálogo con ID y RFC autocompletados. La hoja prevé ID generado y campo CURP habilitado para persona física. | Nombre manual. Pendientes el selector, los identificadores y el catálogo corporativo. |
+| Tipo de cliente, nombre, ID, RFC, CURP | A5:C10 | Persona física por captura manual. Persona moral desde catálogo con ID y RFC autocompletados. La hoja prevé ID generado y campo CURP habilitado para persona física. | El alta distingue persona física (nombre y CURP) y moral (razón social y RFC manuales). Los expedientes anteriores pueden clasificarse desde su ficha. Pendientes los ID y el catálogo con autocompletado. |
 | Persona que reporta, teléfono, correo | A11:D13 | El teléfono de 10 dígitos es requerido en la captura inicial. Nombre y correo de quien reporta se habilitan bajo datos de contacto. | Sí |
 | Tipo de pago de derechos y observación | A15:C16 | Campo opcional de catálogo con cliente corporativo, fondo o usuario. Observación libre en la misma sección. | Sí |
 | Número y tipos de trámites | A20:C21, A75:A86 | Seleccionar directamente de 1 a 6 entre los 12 tipos. La selección determina la cantidad y se conserva en el expediente. | Sí |

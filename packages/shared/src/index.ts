@@ -19,6 +19,8 @@ export {
   type VehicleManagementCapturePage,
   type VehicleManagementCapture,
   vehicleManagementEntities,
+  vehicleManagementClientTypeSchema,
+  type VehicleManagementClientType,
   vehicleManagementPaymentSources,
   vehicleManagementPhoneSchema,
   vehicleManagementProceduresSchema,
