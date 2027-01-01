@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { vehicleManagementCapturePageSchema, vehicleManagementSearchTextSchema, type VehicleManagementCapturePage, type VehicleManagementSearchSection } from "@r360/shared";
+import {
+  vehicleManagementCapturePageSchema, vehicleManagementOpeningDateSchema, vehicleManagementSearchTextSchema,
+  type VehicleManagementCapturePage, type VehicleManagementSearchSection,
+} from "@r360/shared";
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
 const trays = [
@@ -37,12 +40,15 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
   const [tray, setTray] = useState(initialTray);
   const [reference, setReference] = useState(initialReference);
   const [draft, setDraft] = useState(initialReference);
+  const [openingDate, setOpeningDate] = useState("");
+  const [draftDate, setDraftDate] = useState("");
   const [section, setSection] = useState<VehicleManagementSearchSection>("todos");
   const [inputError, setInputError] = useState<string>();
   const [result, setResult] = useState<ListResult>();
   const params = new URLSearchParams();
   if (cursor) params.set("after", cursor);
   if (tray) params.set("bandeja", tray);
+  if (openingDate) params.set("fecha", openingDate);
   if (reference) {
     params.set("buscar", reference);
     params.set("grupo", section);
@@ -82,8 +88,13 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
       setInputError("Escribe entre 2 y 120 caracteres para buscar.");
       return;
     }
+    if (draftDate && !vehicleManagementOpeningDateSchema.safeParse(draftDate).success) {
+      setInputError("Indica una fecha de apertura válida.");
+      return;
+    }
     setInputError(undefined);
     setReference(parsed.success ? parsed.data : "");
+    setOpeningDate(draftDate);
     setCursor(null);
   }
 
@@ -108,10 +119,18 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
             setInputError(undefined);
           }} aria-invalid={Boolean(inputError)} className="mt-1 w-full rounded-lg border border-slate-400 px-3 py-2" />
         </label>
+        <label>Fecha de apertura
+          <input type="date" value={draftDate} onChange={(event) => {
+            setDraftDate(event.target.value);
+            setInputError(undefined);
+          }} className="mt-1 block w-full rounded-lg border border-slate-400 px-3 py-2" />
+        </label>
         <button disabled={disabled} className="rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900" type="submit">Buscar</button>
-        {reference && <button disabled={disabled} className="px-2 py-2 font-semibold text-teal-900 underline" type="button" onClick={() => {
+        {(reference || openingDate) && <button disabled={disabled} className="px-2 py-2 font-semibold text-teal-900 underline" type="button" onClick={() => {
           setDraft("");
           setReference("");
+          setDraftDate("");
+          setOpeningDate("");
           setInputError(undefined);
           setCursor(null);
         }}>Limpiar búsqueda</button>}
@@ -131,7 +150,7 @@ export function CaptureList({ resource, version, disabled, includePool, initialT
       </div>
       {!current && <p role="status" className="mt-3">Cargando expedientes…</p>}
       {current && "error" in current && <p role="alert" className="mt-2 text-red-800">{current.error}</p>}
-      {page?.items.length === 0 && <p className="mt-3">{reference ? "No hay coincidencias en la bandeja seleccionada." : "No hay expedientes en esta bandeja."}</p>}
+      {page?.items.length === 0 && <p className="mt-3">{reference || openingDate ? "No hay coincidencias en la bandeja seleccionada." : "No hay expedientes en esta bandeja."}</p>}
       {page && page.items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-200">
           {page.items.map((item) => (

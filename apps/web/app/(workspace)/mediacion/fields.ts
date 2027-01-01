@@ -45,3 +45,8 @@ export const observations: Field[] = [
 
 export const card = "rounded-xl border border-slate-200 bg-white p-4 sm:p-6";
 export const field = "mt-1 block w-full rounded-lg border border-slate-400 bg-white px-3 py-2";
+
+export const mediationStageLabels = {
+  abierto: "Abierto", asignado: "Abogado asignado", conciliado: "Conciliación registrada", con_vobo: "Convenio autorizado",
+  firmado: "Convenio firmado", registrado: "Listo para entrega", concluido: "Concluido", sin_convenio: "Cerrado sin convenio",
+} as const;

@@ -24,6 +24,7 @@ import {
   vehicleManagementCaptureSchema,
   vehicleManagementReferenceSchema,
   vehicleManagementSearchTextSchema,
+  vehicleManagementOpeningDateSchema,
   vehicleManagementSearchSectionSchema,
   vehicleManagementTraySchema,
   vehicleAttachmentInputSchema,
@@ -150,6 +151,7 @@ export class VehicleManagementController {
     @Query("referencia") reference: unknown,
     @Query("buscar") search: unknown,
     @Query("grupo") section: unknown,
+    @Query("fecha") openingDate: unknown,
   ) {
     const accountId = validated(uuid, tenantId, "El identificador de cuenta debe ser un UUID.");
     const cursor = validated(uuid.optional(), after, "El cursor debe ser un UUID.");
@@ -158,6 +160,7 @@ export class VehicleManagementController {
       reference: validated(vehicleManagementReferenceSchema.optional(), reference, "Escribe un folio o identificador válido."),
       search: validated(vehicleManagementSearchTextSchema.optional(), search, "Escribe entre 2 y 120 caracteres para buscar."),
       searchSection: validated(vehicleManagementSearchSectionSchema.optional(), section, "Elige un grupo de búsqueda válido."),
+      openingDate: validated(vehicleManagementOpeningDateSchema.optional(), openingDate, "Indica una fecha de apertura válida."),
     };
     return this.access.listCaptures(request.identity, accountId, cursor, filter);
   }

@@ -14,6 +14,9 @@ export const vehicleProcedureTypes = [
   "Acta de extravío",
   "Renovación de placas",
   "Acompañamiento a dependencia de gobierno",
+  "Certificación de tenencias",
+  "Servicio a domicilio",
+  "Pago de multas o infracciones",
 ] as const;
 
 // GESTORIA!E75:E84
@@ -66,7 +69,9 @@ export const vehicleManagementEntities = [
   "Zacatecas",
 ] as const;
 
-export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", "usuario"] as const;
+export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", "usuario", "financiado"] as const;
+export const vehicleManagementClientTypeSchema = z.enum(["fisica", "moral"]);
+export type VehicleManagementClientType = z.infer<typeof vehicleManagementClientTypeSchema>;
 
 // La hoja solo marca como obligatorio el VIN y como opcional la placa entre estos campos.
 const optionalText = (max: number) => z.string().trim().max(max).transform((value) => value || undefined).optional();
@@ -84,9 +89,17 @@ export const vehicleManagementVehicleSchema = z.object({
   ownerName: optionalText(250),
 });
 
-// Primera captura de persona física. El catálogo de personas morales tiene su propio recorrido.
+const clientCurpSchema = z.string().trim().toUpperCase()
+  .regex(/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[A-Z0-9][0-9]$/, "Revisa el formato de la CURP.");
+const clientRfcSchema = z.string().trim().toUpperCase()
+  .regex(/^[A-ZÑ&]{3}[0-9]{6}[A-Z0-9]{3}$/, "Escribe el RFC de 12 caracteres de la persona moral.");
+
+// El tipo puede omitirse para admitir las capturas y los clientes de API anteriores.
 export const vehicleManagementCaptureSchema = z.object({
   clientName: z.string().trim().min(1, "Escribe el nombre del cliente.").max(250),
+  clientType: vehicleManagementClientTypeSchema.optional(),
+  clientCurp: clientCurpSchema.optional(),
+  clientRfc: clientRfcSchema.optional(),
   reporterPhone: vehicleManagementPhoneSchema,
   reporterName: optionalText(250),
   reporterEmail: z.union([z.literal(""), z.email().max(254)]).transform((value) => value || undefined).optional(),
@@ -96,6 +109,10 @@ export const vehicleManagementCaptureSchema = z.object({
   entity: z.enum(vehicleManagementEntities),
   municipality: optionalText(100),
   procedures: vehicleManagementProceduresSchema,
+}).refine(({ clientType, clientCurp }) => clientType === "fisica" ? !!clientCurp : !clientCurp, {
+  path: ["clientCurp"], message: "La CURP corresponde a la persona física.",
+}).refine(({ clientType, clientRfc }) => clientType === "moral" ? !!clientRfc : !clientRfc, {
+  path: ["clientRfc"], message: "El RFC corresponde a la persona moral.",
 });
 
 export type VehicleManagementCapture = z.input<typeof vehicleManagementCaptureSchema>;
@@ -104,6 +121,7 @@ export const vehicleManagementFolioSchema = z.string().regex(/^GV-[0-9]{4}-[0-9]
 export const vehicleManagementReferenceSchema = z.string().trim().toUpperCase()
   .pipe(z.union([vehicleManagementFolioSchema, z.uuid()]));
 export const vehicleManagementSearchTextSchema = z.string().trim().min(2).max(120);
+export const vehicleManagementOpeningDateSchema = z.iso.date().refine((date) => !date.startsWith("0000-"));
 export const vehicleManagementSearchSectionSchema = z.enum(["todos", "cliente", "vehiculo", "tramite"]);
 export type VehicleManagementSearchSection = z.infer<typeof vehicleManagementSearchSectionSchema>;
 

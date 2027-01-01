@@ -3,7 +3,8 @@ import Link from "next/link";
 import { z } from "zod";
 import { mediationFolio, mediationSearchSchema, type MediationCase } from "@r360/shared";
 import { readMediation, readMediationCase } from "../../../lib/mediation";
-import { accident, card, field, observations, people, thirdParty, vehicle, type Field } from "./fields";
+import { accident, card, field, mediationStageLabels, observations, people, thirdParty, vehicle, type Field } from "./fields";
+import { MediationFollowup } from "./followup";
 import { MediationForm } from "./mediation-form";
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "America/Mexico_City" });
@@ -23,10 +24,14 @@ function Detail({ record }: { record: MediationCase }) {
   const { intake } = record;
   return <div className="mt-5 space-y-4">
     <section className={card}>
-      <h2 className="text-xl font-semibold">Expediente {mediationFolio(record.folio)}</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-semibold">Expediente {mediationFolio(record.folio)}</h2>
+        <span className="workspace-tag workspace-tag-live">{mediationStageLabels[record.stage]}</span>
+      </div>
       <p className="mt-1 text-sm text-slate-700">Abierto el <time dateTime={record.createdAt}>{dateFormat.format(new Date(record.createdAt))}</time></p>
       <DataFields entries={accident} value={intake} />
     </section>
+    <MediationFollowup record={record} />
     <section className={card}><h2 className="text-lg font-semibold">Asegurado y conductor</h2><DataFields entries={people} value={intake} /></section>
     <details className={card}>
       <summary className="cursor-pointer font-semibold">Vehículo del asegurado</summary>
@@ -45,9 +50,9 @@ function Detail({ record }: { record: MediationCase }) {
 }
 
 export default async function MediationPage({ searchParams }: {
-  searchParams: Promise<{ vista?: string; expediente?: string; buscar?: string; antes?: string; alta?: string }>;
+  searchParams: Promise<{ vista?: string; expediente?: string; buscar?: string; antes?: string; alta?: string; movimiento?: string }>;
 }) {
-  const { vista, expediente, buscar, antes, alta } = await searchParams;
+  const { vista, expediente, buscar, antes, alta, movimiento } = await searchParams;
   const search = mediationSearchSchema.safeParse(buscar).data;
   const cursor = typeof antes === "string" && /^\d{1,10}$/.test(antes) && Number(antes) > 0 && Number(antes) <= 2_147_483_647 ? antes : undefined;
   const access = await readMediation(search, cursor);
@@ -65,6 +70,7 @@ export default async function MediationPage({ searchParams }: {
       </nav>
       {create ? <MediationForm requestId={randomUUID()} /> : expediente ? record ? <>
         {alta === "1" && <p role="status" className="mt-4 text-sm text-teal-900">Expediente guardado.</p>}
+        {movimiento === "1" && <p role="status" className="mt-4 text-sm text-teal-900">Movimiento guardado.</p>}
         <Detail record={record} />
       </> : <p role="alert" className="mt-5 text-red-800">No se pudo consultar el expediente.</p> : (
         <section className={`mt-5 ${card}`}>
@@ -82,7 +88,7 @@ export default async function MediationPage({ searchParams }: {
               <li key={item.caseId} className="py-3">
                 <Link className="block rounded px-1 py-1 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-teal-800" href={`/mediacion?expediente=${item.caseId}`}>
                   <span className="block break-words font-semibold text-teal-900">{mediationFolio(item.folio)} · {item.insuredName}</span>
-                  <span className="text-sm text-slate-700">{item.incidentNumber} · {item.entity} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time></span>
+                  <span className="text-sm text-slate-700">{item.incidentNumber} · {item.entity} · {mediationStageLabels[item.stage]} · <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time></span>
                 </Link>
               </li>
             ))}

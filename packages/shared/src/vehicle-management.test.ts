@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  vehicleManagementCaptureSchema,
   vehicleManagementPhoneSchema,
   vehicleManagementProceduresSchema,
   vehicleManagementVehicleSchema,
@@ -7,6 +8,24 @@ import {
 } from "./vehicle-management.js";
 
 describe("validaciones de captura de Gestoría Vehicular", () => {
+  it("valida la identificación del cliente según su tipo", () => {
+    const capture = {
+      clientName: "Cliente ficticio",
+      reporterPhone: "5512345678",
+      entity: "CDMX",
+      vehicle: { vin: "SERIE-SINTETICA" },
+      procedures: ["Cambio de propietario"],
+    };
+    const accepts = (identity: object) => vehicleManagementCaptureSchema.safeParse({ ...capture, ...identity }).success;
+    expect(accepts({})).toBe(true);
+    expect(accepts({ clientType: "fisica", clientCurp: "XEXX010101HDFXXX09" })).toBe(true);
+    expect(accepts({ clientType: "moral", clientRfc: "RZZ010101AB1" })).toBe(true);
+    expect(accepts({ clientType: "fisica", clientRfc: "RZZ010101AB1" })).toBe(false);
+    expect(accepts({ clientType: "moral", clientRfc: "XEXX010101AB1" })).toBe(false);
+    expect(accepts({ clientType: "moral" })).toBe(false);
+    expect(accepts({ clientCurp: "XEXX010101HDFXXX09" })).toBe(false);
+  });
+
   it("valida diez dígitos y conserva ceros iniciales", () => {
     expect(vehicleManagementPhoneSchema.parse("0000000001")).toBe("0000000001");
     expect(vehicleManagementPhoneSchema.safeParse("000000001").success).toBe(false);

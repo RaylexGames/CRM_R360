@@ -2,11 +2,13 @@ import { createHash } from "node:crypto";
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { CaseService, Prisma, TenantPermission } from "@r360/database";
 import {
-  assistanceAvailableActions, assistanceDetailSchema,
+  assistanceActionRole, assistanceAvailableActions, assistanceDetailSchema,
   type AssistanceIntake, type AssistanceMovement,
 } from "@r360/shared";
 import type { AuthenticatedIdentity } from "../auth/oidc-access.guard.js";
 import { activeTenantPermissions } from "../auth/tenant-permissions.js";
+import { evidenceList, requireEvidence, storeEvidence, streamEvidence } from "../case-evidence/case-evidence.js";
+import type { UploadedEvidence } from "../case-evidence/file-format.js";
 import { DatabaseService } from "../database.module.js";
 
 const summarySelect = {
@@ -26,7 +28,14 @@ function summary(row: Summary) {
 const nextStage = {
   asignar: "asignado", aceptar: "aceptado", salir: "en_traslado",
   arribar: "arribo", contactar: "contacto", turnar: "tramite",
+  solicitar_cierre: "en_revision", devolver_cierre: "tramite", aprobar_cierre: "concluido",
 } as const;
+
+const rolePermissions = {
+  operate: TenantPermission.AUTOMOTIVE_ASSISTANCE_OPERATE,
+  coordinate: TenantPermission.AUTOMOTIVE_ASSISTANCE_COORDINATE,
+  review: TenantPermission.AUTOMOTIVE_ASSISTANCE_APPROVE,
+};
 
 @Injectable()
 export class AutomotiveAssistanceService {
@@ -100,11 +109,11 @@ export class AutomotiveAssistanceService {
 
   detail(tenantId: string, actor: AuthenticatedIdentity, caseId: string, before?: number) {
     return this.database.client.$transaction(async (tx) => {
-      await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ);
+      const permissions = await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ);
       const record = await tx.automotiveAssistance.findUnique({
         where: { tenantId_caseId: { tenantId, caseId } },
         select: {
-          ...summarySelect, intake: true, revision: true, lawyer: true,
+          ...summarySelect, intake: true, revision: true, lawyer: true, case: { select: { evidence: evidenceList } },
           events: {
             where: before === undefined ? {} : { revision: { lt: before } },
             orderBy: { revision: "desc" }, take: pageSize + 1,
@@ -112,10 +121,12 @@ export class AutomotiveAssistanceService {
         },
       });
       if (!record) throw new NotFoundException("No se encontró el expediente.");
-      const { intake, events, revision, lawyer, ...row } = record;
+      const { intake, events, revision, lawyer, case: related, ...row } = record;
       const page = events.slice(0, pageSize);
       return assistanceDetailSchema.parse({
-        ...summary(row), intake, revision, lawyer,
+        ...summary(row), intake, revision, lawyer, files: related.evidence,
+        canCoordinate: permissions.includes(rolePermissions.coordinate),
+        canApprove: permissions.includes(rolePermissions.review),
         events: page.map((event) => ({
           revision: event.revision, date: event.createdAt.toISOString(), movement: event.movement,
           ownAction: event.actorIssuer === actor.issuer && event.actorSubject === actor.subject,
@@ -127,7 +138,7 @@ export class AutomotiveAssistanceService {
 
   apply(tenantId: string, actor: AuthenticatedIdentity, caseId: string, revision: number, movement: AssistanceMovement) {
     return this.database.client.$transaction(async (tx) => {
-      await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ, TenantPermission.AUTOMOTIVE_ASSISTANCE_OPERATE);
+      await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ, rolePermissions[assistanceActionRole(movement.action)]);
       const target = { tenantId, caseId };
       const record = await tx.automotiveAssistance.findUnique({
         where: { tenantId_caseId: target },
@@ -138,6 +149,7 @@ export class AutomotiveAssistanceService {
       if (!assistanceAvailableActions(situationSchema.parse(record)).includes(movement.action)) {
         throw new ConflictException("Este movimiento no corresponde al estado actual del expediente.");
       }
+      if (movement.action === "solicitar_cierre") await requireEvidence(tx, target, movement.supportId);
       const { action } = movement;
       const result = await tx.automotiveAssistance.updateMany({
         where: { ...target, revision },
@@ -156,10 +168,38 @@ export class AutomotiveAssistanceService {
     });
   }
 
+  upload(tenantId: string, actor: AuthenticatedIdentity, caseId: string, revision: number, file: UploadedEvidence) {
+    return this.database.client.$transaction(async (tx) => {
+      await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ, rolePermissions.coordinate);
+      const target = { tenantId, caseId };
+      const result = await tx.automotiveAssistance.updateMany({
+        where: { ...target, revision, stage: "tramite" }, data: { revision: { increment: 1 } },
+      });
+      if (result.count !== 1) {
+        const record = await tx.automotiveAssistance.findUnique({ where: { tenantId_caseId: target }, select: { caseId: true } });
+        if (!record) throw new NotFoundException("No se encontró el expediente.");
+        throw new ConflictException("Actualiza el expediente y adjunta constancias durante Trámite.");
+      }
+      return storeEvidence(tx, target, actor, file);
+    });
+  }
+
+  download(tenantId: string, actor: AuthenticatedIdentity, caseId: string, id: string) {
+    return this.database.client.$transaction(async (tx) => {
+      await this.assertPermission(tx, tenantId, actor, TenantPermission.AUTOMOTIVE_ASSISTANCE_READ);
+      const target = { tenantId, caseId };
+      if (!await tx.automotiveAssistance.findUnique({ where: { tenantId_caseId: target }, select: { caseId: true } })) {
+        throw new NotFoundException("No se encontró el expediente.");
+      }
+      return streamEvidence(tx, target, id);
+    });
+  }
+
   private async assertPermission(client: Prisma.TransactionClient, tenantId: string, actor: AuthenticatedIdentity, ...required: TenantPermission[]) {
     const permissions = await activeTenantPermissions(client, tenantId, actor);
     if (!required.every((permission) => permissions.includes(permission))) {
       throw new ForbiddenException("Tu cuenta no tiene permiso para esta operación.");
     }
+    return permissions;
   }
 }

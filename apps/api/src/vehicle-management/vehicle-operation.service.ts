@@ -1,7 +1,8 @@
+import { fileFormat, type UploadedEvidence } from "../case-evidence/file-format.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, TenantPermission } from "@r360/database";
 import {
-  attachmentKinds, maxVehicleFileBytes, procedureStages, procedureTransitions, vehicleOperationSchema, vehicleOperationHistorySchema,
+  attachmentKinds, procedureStages, procedureTransitions, vehicleOperationActionSchema, vehicleOperationSchema, vehicleOperationHistorySchema,
   vehicleTransitionEvidence, vehicleTransitionRequiresReview,
   type ProcedureStage, type VehicleOperationAction,
 } from "@r360/shared";
@@ -13,19 +14,9 @@ import { VehicleManagementAccessService } from "./vehicle-management-access.serv
 const stageList = z.array(z.enum(procedureStages));
 type Target = { tenantId: string; caseId: string };
 type FileKind = (typeof attachmentKinds)[number];
-type UploadedFile = { originalname: string; buffer: Buffer };
 const lookup = (target: Target) => ({ tenantId_caseId: target });
 const maxFiles = 30;
 const eventPageSize = 50;
-
-function fileFormat(file: UploadedFile) {
-  const content = file.buffer;
-  if (content.length < 8 || content.length > maxVehicleFileBytes) throw new BadRequestException("El archivo debe pesar hasta 5 MB.");
-  if (content.subarray(0, 5).toString("ascii") === "%PDF-") return { mediaType: "application/pdf", extension: "pdf" };
-  if (content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff) return { mediaType: "image/jpeg", extension: "jpg" };
-  if (content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return { mediaType: "image/png", extension: "png" };
-  throw new BadRequestException("Sube un PDF, JPG o PNG.");
-}
 
 @Injectable()
 export class VehicleOperationService {
@@ -118,6 +109,30 @@ export class VehicleOperationService {
         if (action.kind === "factura" && !action.reference) throw new BadRequestException("Indica la referencia de la factura.");
         const kind = action.kind === "factura" ? "factura_servicio" : action.kind === "pago" ? "deposito" : undefined;
         await this.checkEvidence(client, target, action.attachmentId, kind);
+      } else if (action.action === "comprobar_derechos" || action.action === "factura_cliente" || action.action === "honorarios_proveedor") {
+        if (!canWork) throw new ForbiddenException();
+        await this.checkEvidence(client, target, action.attachmentId, action.action === "comprobar_derechos" ? "deposito" : "factura_servicio");
+      } else if (action.action === "actualizar_comprobacion" || action.action === "registrar_pago_factura") {
+        if (!canWork) throw new ForbiddenException();
+        const original = await client.vehicleOperationEvent.findFirst({
+          where: { ...target, id: action.entryId }, select: { payload: true },
+        });
+        const entry = vehicleOperationActionSchema.safeParse(original?.payload).data;
+        const validEntry = action.action === "actualizar_comprobacion" ? entry?.action === "comprobar_derechos" :
+          entry?.action === "factura_cliente" || entry?.action === "honorarios_proveedor";
+        if (!entry || !validEntry || !("date" in entry)) throw new BadRequestException("Selecciona un registro de este expediente.");
+        if (action.date < entry.date) throw new BadRequestException("La fecha debe ser posterior o igual a la del registro original.");
+        if (action.action === "registrar_pago_factura") {
+          const payment = await client.vehicleOperationEvent.findFirst({
+            where: { ...target, AND: [
+              { payload: { path: ["action"], equals: action.action } },
+              { payload: { path: ["entryId"], equals: action.entryId } },
+            ] },
+            select: { id: true },
+          });
+          if (payment || ("paidOn" in entry && entry.paidOn)) throw new ConflictException("Esta factura ya tiene fecha de pago.");
+        }
+        await this.checkEvidence(client, target, action.attachmentId, "deposito");
       } else {
         if (!canClose) throw new ForbiddenException();
         if (action.action === "concluir") {
@@ -161,7 +176,7 @@ export class VehicleOperationService {
     });
   }
 
-  async upload(target: Target, actor: AuthenticatedIdentity, revision: number, kind: FileKind, file: UploadedFile) {
+  async upload(target: Target, actor: AuthenticatedIdentity, revision: number, kind: FileKind, file: UploadedEvidence) {
     const { mediaType, extension } = fileFormat(file);
     // El nombre se usa únicamente como etiqueta. La descarga usa un nombre generado.
     const name = file.originalname.split(/[\\/]/).at(-1)?.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 160) || `archivo.${extension}`;

@@ -164,7 +164,12 @@ export function AssistanceWorkspace({ initial }: { initial: AssistanceCollection
     {view === "detalle" && detail && <>
       <button className={`mt-4 ${secondary}`} type="button" disabled={busy} onClick={() => void open(detail.caseId)}>Actualizar expediente</button>
       <AssistanceDetailView key={`${detail.caseId}:${detail.revision}`} detail={detail}
-        canOperate={collection.canOperate && !needsRefresh} busy={busy} onSave={update}
+        canOperate={collection.canOperate} locked={needsRefresh} busy={busy} onSave={update}
+        onUpload={() => perform(async () => {
+          setNeedsRefresh(true);
+          setDetail(await readDetail(detail.caseId));
+          setNeedsRefresh(false);
+        })}
         onOlder={() => perform(async () => {
           if (detail.nextEventBefore === null) return;
           const older = await readDetail(detail.caseId, detail.nextEventBefore);

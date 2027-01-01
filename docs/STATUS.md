@@ -171,3 +171,15 @@ Gestoría amplía el buscador por datos de cliente, vehículo y trámite. La bú
 Mediación abre y consulta expedientes con los campos iniciales de la hoja de referencia. Usa un folio provisional por cuenta y los permisos `MEDIATION_CREATE` y `MEDIATION_READ`. Quedan pendientes la configuración de perfiles de cliente y administrador, los catálogos, la importación de gestores, el directorio de abogados y el tratamiento de expedientes al cumplir seis meses. [Comentarios de validación](VALIDACION-OPERATIVA-2026-12-08.md)
 
 Pasaron lint, tipos, compilaciones de Next.js y NestJS, 11 pruebas unitarias y 5 de integración con PostgreSQL 17. Chromium verificó el alta de Mediación en escritorio, la consulta en móvil y los resultados de VIN y el checklist de factura en Gestoría. Quedan por aplicar las migraciones y asignar los permisos de Mediación en validación.
+
+## Gestoría · Tipo e identificación del cliente
+
+El alta solicita tipo de cliente. La persona física se registra con nombre y CURP. La persona moral se registra con razón social y RFC manuales mientras se prepara el catálogo. El formulario y la API validan el formato. El gestor responsable puede clasificar un expediente anterior desde su ficha. La bandeja conserva su resumen sin identificadores fiscales.
+
+Pasaron lint, tipos, compilación de web y API, 12 pruebas unitarias, 5 de integración y 8 de navegador en escritorio y móvil emulado. La integración verificó correcciones, reintentos y privacidad de la bandeja. PostgreSQL 17 aplicó el SQL versionado en una base nueva y en una base con un expediente anterior a la migración. La descarga local del motor nativo de Prisma respondió HTTP 403. Queda pendiente desplegar en AWS.
+
+## Candidato de operación de los tres módulos
+
+Gestoría conserva la toma, el avance independiente de cada trámite, la revisión, la entrega y el cierre. Incorpora comprobación de derechos y seguimiento del pago de facturas del cliente y del proveedor. Asistencia llega desde Cabina hasta el cierre con constancias y visto bueno de Coordinación. Mediación registra el recorrido con convenio hasta la entrega, y el cierre sin convenio con motivo.
+
+Pasaron lint, comprobación de tipos y compilación, 12 pruebas unitarias, 5 de integración con PostgreSQL 17 y 8 de navegador. Las pruebas autenticadas recorrieron Asistencia y Mediación hasta el cierre con cargas y descargas sintéticas. PostgreSQL conservó una apertura anterior a la migración y permitió la escritura al rol de API con los permisos nuevos. La revisión en AWS y los perfiles operativos de producción quedan pendientes. [Recorrido de validación](OPERACION-TRES-MODULOS.md)

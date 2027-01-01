@@ -1,10 +1,13 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   type VehicleDocumentReceipt,
   type VehicleManagementCapture,
+  type VehicleManagementClientType,
+  type ProcedureStage,
   vehicleManagementCaptureSchema,
+  vehicleManagementClientTypeSchema,
   vehicleManagementEntities,
   vehicleManagementPaymentSources,
   vehicleProcedureTypes,
@@ -18,9 +21,12 @@ export interface StoredCapture {
   documents?: VehicleDocumentReceipt[];
   documentsUpdatedAt?: string | null;
   closedAt?: string | null;
-  procedureStages?: string[];
+  procedureStages?: ProcedureStage[];
   revision: number;
   clientName: string;
+  clientType?: VehicleManagementClientType | null;
+  clientCurp?: string | null;
+  clientRfc?: string | null;
   reporterPhone: string;
   reporterName: string | null;
   reporterEmail: string | null;
@@ -45,20 +51,53 @@ interface Props {
   onSave?: (capture: VehicleManagementCapture, requestId: string) => Promise<string>;
 }
 
+function CaptureSection({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="rounded-xl border border-slate-200">
+      <summary className="cursor-pointer rounded-xl bg-slate-50 px-4 py-3 text-base font-semibold text-teal-950 focus-visible:outline-2 focus-visible:outline-teal-700">
+        {title}
+      </summary>
+      <div className="p-4">{children}</div>
+    </details>
+  );
+}
+
+function showField(field: Element) {
+  for (let section = field.closest("details"); section; section = section.parentElement?.closest("details") ?? null) {
+    section.open = true;
+  }
+}
+
+const formField = {
+  vehicle: "vin",
+  "vehicle.brand": "vehicleBrand",
+  "vehicle.model": "vehicleModel",
+  "vehicle.year": "vehicleYear",
+  "vehicle.ownerName": "ownerName",
+  "vehicle.plate": "plate",
+  "vehicle.vin": "vin",
+} as const;
+
 export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSave }: Props) {
   const id = useId();
+  const [clientType, setClientType] = useState(initial?.clientType ?? "");
   const [message, setMessage] = useState<{ valid: boolean; text: string }>();
 
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const requestId = useRef<string | undefined>(undefined);
+  const [procedureCount, setProcedureCount] = useState(initial?.procedures.length ?? 0);
 
   async function validate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled || saving.current) return;
-    const values = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const values = new FormData(form);
     const result = vehicleManagementCaptureSchema.safeParse({
       clientName: values.get("clientName"),
+      clientType: clientType || undefined,
+      clientCurp: values.get("clientCurp") || undefined,
+      clientRfc: values.get("clientRfc") || undefined,
       reporterPhone: values.get("reporterPhone"),
       reporterName: values.get("reporterName"),
       reporterEmail: values.get("reporterEmail"),
@@ -78,6 +117,9 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
     });
     const labels = {
       clientName: "Revisa el nombre del cliente.",
+      clientType: "Selecciona el tipo de cliente.",
+      clientCurp: "Escribe una CURP de 18 caracteres con el formato correspondiente.",
+      clientRfc: "Escribe un RFC de 12 caracteres de persona moral.",
       reporterPhone: "Escribe un teléfono de 10 dígitos distinto de un número de relleno.",
       reporterName: "Revisa el nombre de quien reporta.",
       reporterEmail: "Revisa el correo de quien reporta.",
@@ -91,6 +133,13 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
     if (!result.success) {
       const issues = new Set(result.error.issues.map(({ path }) => labels[path[0] as keyof typeof labels]));
       setMessage({ valid: false, text: [...issues].join(" ") });
+      const path = result.error.issues[0].path.join(".");
+      const name = formField[path as keyof typeof formField] ?? String(result.error.issues[0].path[0]);
+      const field = form.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
+      if (field) {
+        showField(field);
+        field.focus();
+      }
       return;
     }
     if (!onSave) {
@@ -139,50 +188,79 @@ export function CaptureForm({ initial, disabled, compact, lockedProcedures, onSa
   return (
     <form method="dialog" className="mt-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8"
       onSubmit={validate} onChange={() => setMessage(undefined)} onInvalidCapture={(event) => {
-        const options = event.target instanceof Element ? event.target.closest("details") : null;
-        if (options instanceof HTMLDetailsElement) options.open = true;
+        if (event.target instanceof Element) showField(event.target);
       }}>
-      <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 text-lg font-semibold">Cliente y reportante</legend>
-        <label>Nombre del cliente<input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required /></label>
-        <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} required /></label>
-        {compact ? (
-          <details className="sm:col-span-2">
-            <summary className="cursor-pointer font-semibold text-teal-900">Contacto adicional, pago y observaciones</summary>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">{extraFields}</div>
-          </details>
-        ) : extraFields}
-      </fieldset>
-      <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-3 text-lg font-semibold">Vehículo</legend>
-        <label>Serie o VIN<input className={inputStyle} name="vin" defaultValue={initial?.vin} required /></label>
-        <label>Placa (opcional)<input className={inputStyle} name="plate" defaultValue={initial?.plate ?? ""} /></label>
-        {compact ? (
-          <details className="sm:col-span-2">
-            <summary className="cursor-pointer font-semibold text-teal-900">Marca, modelo, año y propietario</summary>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">{vehicleFields}</div>
-          </details>
-        ) : vehicleFields}
-      </fieldset>
-      <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 text-lg font-semibold">Trámites solicitados</legend>
-        <div>
-          <label htmlFor={`${id}-entity`}>Entidad</label>
-          <select className={inputStyle} id={`${id}-entity`} name="entity" defaultValue={initial?.entity ?? ""} required>
-            <option value="" disabled>Selecciona una entidad</option>
-            {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
-          </select>
-        </div>
-        <label>Municipio o alcaldía<input className={inputStyle} name="municipality" defaultValue={initial?.municipality ?? ""} maxLength={100} /></label>
-        <p className="text-sm text-slate-700 sm:col-span-2">{lockedProcedures ? "Trámites en seguimiento" : "Selecciona entre uno y seis."}</p>
-        {vehicleProcedureTypes.map((procedure) => (
-          <label key={procedure} className="flex items-start gap-3">
-            <input type="checkbox" name="procedures" value={procedure} disabled={lockedProcedures}
-              defaultChecked={initial?.procedures.includes(procedure)} className="mt-1 size-4 shrink-0 accent-teal-700" />
-            <span>{procedure}</span>
+      <CaptureSection title="Alta de expediente" open>
+        <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
+          <legend className="sr-only">Cliente y reportante</legend>
+          <label>Tipo de cliente
+            <select className={inputStyle} name="clientType" value={clientType} required={!initial}
+              onChange={(event) => {
+                const selected = vehicleManagementClientTypeSchema.safeParse(event.target.value);
+                setClientType(selected.success ? selected.data : "");
+              }}>
+              <option value="" disabled>{initial && !initial.clientType ? "Sin clasificar" : "Selecciona el tipo de cliente"}</option>
+              <option value="fisica">Persona física</option>
+              <option value="moral">Persona moral</option>
+            </select>
           </label>
-        ))}
-      </fieldset>
+          <label>{clientType === "moral" ? "Razón social" : "Nombre del cliente"}
+            <input className={inputStyle} name="clientName" defaultValue={initial?.clientName} maxLength={250} required />
+          </label>
+          {clientType === "fisica" && (
+            <label>CURP<input className={inputStyle} name="clientCurp" defaultValue={initial?.clientCurp ?? ""}
+              autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={18} required /></label>
+          )}
+          {clientType === "moral" && (
+            <label>RFC<input className={inputStyle} name="clientRfc" defaultValue={initial?.clientRfc ?? ""}
+              autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} required /></label>
+          )}
+          <label>Teléfono de quien reporta<input className={inputStyle} name="reporterPhone" defaultValue={initial?.reporterPhone} type="tel" inputMode="numeric" pattern="[0-9]{10}" maxLength={10} required /></label>
+          {compact ? (
+            <details className="sm:col-span-2">
+              <summary className="cursor-pointer font-semibold text-teal-900">Contacto adicional, pago y observaciones</summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">{extraFields}</div>
+            </details>
+          ) : extraFields}
+        </fieldset>
+      </CaptureSection>
+      <CaptureSection title="Datos del vehículo" open={Boolean(initial)}>
+        <fieldset disabled={disabled || pending} className="grid gap-4 sm:grid-cols-2">
+          <legend className="sr-only">Vehículo</legend>
+          <label>Serie o VIN<input className={inputStyle} name="vin" defaultValue={initial?.vin} required /></label>
+          <label>Placa (opcional)<input className={inputStyle} name="plate" defaultValue={initial?.plate ?? ""} /></label>
+          {compact ? (
+            <details className="sm:col-span-2">
+              <summary className="cursor-pointer font-semibold text-teal-900">Marca, modelo, año y propietario</summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">{vehicleFields}</div>
+            </details>
+          ) : vehicleFields}
+        </fieldset>
+      </CaptureSection>
+      <CaptureSection title="Trámites solicitados" open={Boolean(initial)}>
+        <fieldset disabled={disabled || pending} className="grid gap-3 sm:grid-cols-2">
+          <legend className="sr-only">Trámites solicitados</legend>
+          <div>
+            <label htmlFor={`${id}-entity`}>Entidad</label>
+            <select className={inputStyle} id={`${id}-entity`} name="entity" defaultValue={initial?.entity ?? ""} required>
+              <option value="" disabled>Selecciona una entidad</option>
+              {vehicleManagementEntities.map((entity) => <option key={entity}>{entity}</option>)}
+            </select>
+          </div>
+          <label>Municipio o alcaldía<input className={inputStyle} name="municipality" defaultValue={initial?.municipality ?? ""} maxLength={100} /></label>
+          <p className="text-sm text-slate-700 sm:col-span-2" aria-live="polite">
+            {lockedProcedures ? "Trámites en seguimiento" : `Selecciona entre uno y seis. ${procedureCount} de 6 seleccionados.`}
+          </p>
+          {vehicleProcedureTypes.map((procedure) => (
+            <label key={procedure} className="flex items-start gap-3">
+              <input type="checkbox" name="procedures" value={procedure} disabled={lockedProcedures}
+                defaultChecked={initial?.procedures.includes(procedure)} className="mt-1 size-4 shrink-0 accent-teal-700"
+                onChange={(event) => setProcedureCount(event.currentTarget.form?.querySelectorAll('[name="procedures"]:checked').length ?? 0)} />
+              <span>{procedure}</span>
+            </label>
+          ))}
+        </fieldset>
+      </CaptureSection>
       <button type="submit" disabled={disabled || pending} className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">{pending ? "Guardando…" : initial ? "Guardar corrección" : onSave ? "Guardar captura" : "Validar captura"}</button>
       <p role="status" className={message?.valid ? "text-teal-800" : "text-red-800"}>{message?.text}</p>
     </form>

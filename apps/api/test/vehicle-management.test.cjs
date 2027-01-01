@@ -105,6 +105,7 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   assert.equal(stored.vin, capture.vehicle.vin);
   assert.equal(stored.plate, null);
   assert.equal(await gestor.findCapture(otherId, created.id), null);
+  assert.equal(stored.clientType, null);
   await assert.rejects(
     () => gestor.createCapture(ownerId, randomUUID(), { ...capture, procedures: [] }),
     { name: "ZodError" },
@@ -176,9 +177,38 @@ test("Gestoría crea y consulta expedientes dentro de su cuenta", async (t) => {
   assert.deepEqual(await access.createCapture(creator, ownerId, authorizedCapture.id, capture), authorizedCapture);
   assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
 
+  const business = { ...capture, clientType: "moral", clientName: "Empresa ficticia", clientRfc: "rzz010101ab1" };
+  const businessRequest = randomUUID();
+  const company = await access.createCapture(creator, ownerId, businessRequest, business);
+  assert.equal(company.vehicleManagementCapture.clientRfc, "RZZ010101AB1");
+  assert.deepEqual(await access.createCapture(creator, ownerId, businessRequest, {
+    ...business, clientRfc: " RZZ010101AB1 ",
+  }), company);
+  await assert.rejects(
+    () => access.createCapture(creator, ownerId, businessRequest, { ...business, clientRfc: "RZZ010101AB2" }),
+    (error) => error.getStatus() === 409,
+  );
+  await assert.rejects(() => access.findCapture(gestorIdentity, otherId, company.id), denied);
+
+  const available = await access.listCaptures(gestorIdentity, ownerId, undefined, { tray: "comun" });
+  const companySummary = available.items.find(({ caseId }) => caseId === company.id);
+  assert.equal(companySummary?.clientName, null);
+  assert.equal(Object.hasOwn(companySummary, "clientRfc"), false);
+
+  const claimedCompany = await access.claimCapture(gestorIdentity, ownerId, company.id, 0);
+  const preserved = await access.correctCapture(gestorIdentity, ownerId, company.id, claimedCompany.revision, {
+    ...capture, clientName: business.clientName,
+  });
+  assert.equal(preserved.clientRfc, "RZZ010101AB1");
+  const individual = await access.correctCapture(gestorIdentity, ownerId, company.id, preserved.revision, {
+    ...capture, clientType: "fisica", clientCurp: "xexx010101hdfxxx09",
+  });
+  assert.equal(individual.clientType, "fisica");
+  assert.equal(individual.clientRfc, null);
+  assert.equal(individual.clientCurp, "XEXX010101HDFXXX09");
   await database.tenantMembership.updateMany({ where: { tenantId: ownerId, ...reviewer }, data: { active: false } });
   await assert.rejects(() => access.findCapture(reviewer, ownerId, created.id), denied);
-  assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 3);
+  assert.equal(await database.case.count({ where: { tenantId: ownerId } }), 4);
 });
 
 test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t) => {
@@ -311,7 +341,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 404);
 
   const secondId = randomUUID();
-  const multipleProcedures = [...capture.procedures, "Pago de tenencia"];
+  const multipleProcedures = [...capture.procedures, "Certificación de tenencias"];
   const second = await request(route, {
     method: "POST", bearer: token, body: { ...capture, procedures: multipleProcedures }, key: secondId,
   });
@@ -365,6 +395,19 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const filtered = await request(byFolio + "&bandeja=comun", { bearer: token });
   assert.deepEqual((await filtered.json()).items.map((item) => item.caseId), [caseId]);
   assert.deepEqual(await (await request(byFolio + "&bandeja=comun", { bearer: reviewToken })).json(), { items: [], nextCursor: null });
+
+  // El cambio de día en CDMX ocurre a las 06:00 UTC en enero.
+  await database.case.update({ where: { tenantId_id: { tenantId, id: caseId } },
+    data: { createdAt: new Date("2026-01-02T05:59:59.999Z") } });
+  await database.case.update({ where: { tenantId_id: { tenantId, id: secondId } },
+    data: { createdAt: new Date("2026-01-02T06:00:00.000Z") } });
+  const onJanuarySecond = await request(route + "?fecha=2026-01-02&bandeja=comun", { bearer: token });
+  assert.equal(onJanuarySecond.status, 200);
+  assert.deepEqual((await onJanuarySecond.json()).items.map((item) => item.caseId), [secondId]);
+  const beforeMidnight = await request(byFolio + "&fecha=2026-01-01", { bearer: token });
+  assert.deepEqual((await beforeMidnight.json()).items.map((item) => item.caseId), [caseId]);
+  assert.equal(await getStatus(route + "?fecha=2026-02-30", { bearer: token }), 400);
+  assert.equal(await getStatus(route.replace(tenantId, otherId) + "?fecha=2026-01-02", { bearer: token }), 403);
 
   const claim = (id, bearer, revision = 0) => request(route + "/" + id + "/tomar", { method: "POST", bearer, body: { revision } });
   assert.equal(await getStatus(route + "/" + caseId + "/tomar", { method: "POST", bearer: reviewToken, body: { revision: 0 } }), 403);
@@ -550,6 +593,23 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   });
   await writeOperation({ action: "movimiento", kind: "saldo", amountCents: 0, date: "2026-12-02" });
   assert.equal((await readOperation()).reportedBalanceCents, 0);
+  await writeOperation({
+    action: "comprobar_derechos", date: "2026-12-02", method: "transferencia",
+    deliveredCents: 150000, justifiedCents: 90000, returnedCents: 30000, attachmentId: deposit,
+  });
+  const rights = (await readOperation()).events[0];
+  assert.equal(rights.data.deliveredCents - rights.data.justifiedCents - rights.data.returnedCents, 30000);
+  await writeOperation({
+    action: "actualizar_comprobacion", entryId: rights.id, date: "2026-12-03", justifiedCents: 120000, returnedCents: 30000,
+  });
+  const invoice = { date: "2026-12-02", invoice: "QA-01", baseCents: 100000, taxCents: 16000 };
+  await writeOperation({ action: "factura_cliente", ...invoice, attachmentId: deposit }, 400);
+  await writeOperation({ action: "factura_cliente", ...invoice });
+  const invoiceId = (await readOperation()).events[0].id;
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-01" }, 400);
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-03", attachmentId: deposit });
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-04" }, 409);
+  await writeOperation({ action: "honorarios_proveedor", ...invoice, invoice: "QA-02", provider: "Proveedor ficticio" });
   await writeOperation(transition(0, "En revisión", deposit), 400);
   await writeOperation(transition(0, "En revisión", resultFile));
   assert.equal((await readOperation()).procedures[1].stage, "Recibido");

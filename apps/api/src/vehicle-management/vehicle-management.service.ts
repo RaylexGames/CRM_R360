@@ -24,6 +24,7 @@ export type CaptureListFilter = {
   reference?: string;
   search?: string;
   searchSection?: VehicleManagementSearchSection;
+  openingDate?: string;
   reviewAccess?: boolean;
 };
 
@@ -51,9 +52,15 @@ function captureSearch(search: string, section: VehicleManagementSearchSection, 
 }
 
 function parseCapture(input: unknown) {
-  const { vehicle, reporterName, reporterEmail, paymentSource, notes, municipality, ...capture } = vehicleManagementCaptureSchema.parse(input);
+  const {
+    vehicle, reporterName, reporterEmail, paymentSource, notes, municipality,
+    clientType, clientCurp, clientRfc, ...capture
+  } = vehicleManagementCaptureSchema.parse(input);
   return {
     ...capture,
+    clientType: clientType ?? null,
+    clientCurp: clientCurp ?? null,
+    clientRfc: clientRfc ?? null,
     vin: vehicle.vin,
     plate: vehicle.plate || null,
     reporterName: reporterName ?? null,
@@ -80,6 +87,7 @@ function fingerprint(capture: CaptureFields) {
   // Conserva la huella anterior para reintentar altas hechas antes de estos campos.
   const fields = additional.some((value) => value !== null) ? [...initial, additional] : initial;
   if (capture.municipality) fields.push(capture.municipality);
+  if (capture.clientType) fields.push([capture.clientType, capture.clientCurp, capture.clientRfc]);
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
@@ -171,11 +179,16 @@ export class VehicleManagementService {
       throw new ConflictException("Los trámites con seguimiento conservan su catálogo original.");
     }
 
+    // Una corrección desde un cliente de API anterior conserva la clasificación ya registrada.
+    const clientIdentity = detail.clientType === null
+      ? { clientType: current.clientType, clientCurp: current.clientCurp, clientRfc: current.clientRfc }
+      : { clientType: detail.clientType, clientCurp: detail.clientCurp, clientRfc: detail.clientRfc };
     try {
       return await client.update({
         where: { ...key, ...owner(actor), revision },
         data: {
           ...detail,
+          ...clientIdentity,
           revision: { increment: 1 },
           creationFingerprint: current.creationFingerprint ?? fingerprint(current),
         },
@@ -264,10 +277,16 @@ export class VehicleManagementService {
     if (!filter.tray && includePool) visibility.push(unassigned);
     const reference = filter.reference;
     const byFolio = reference?.startsWith("GV-");
+    const [openingDay] = filter.openingDate ? await client.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT
+        ${filter.openingDate}::date::timestamp AT TIME ZONE 'America/Mexico_City' AS start,
+        (${filter.openingDate}::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City' AS end
+    ` : [];
     const rows = await client.case.findMany({
       where: {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
+        ...(openingDay && { createdAt: { gte: openingDay.start, lt: openingDay.end } }),
         ...(reference && !byFolio ? { id: reference.toLowerCase() } : {}),
         vehicleManagementCapture: { is: {
           ...(reviewTray ? { awaitingReview: true } : { OR: visibility }),
