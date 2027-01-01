@@ -593,6 +593,23 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   });
   await writeOperation({ action: "movimiento", kind: "saldo", amountCents: 0, date: "2026-12-02" });
   assert.equal((await readOperation()).reportedBalanceCents, 0);
+  await writeOperation({
+    action: "comprobar_derechos", date: "2026-12-02", method: "transferencia",
+    deliveredCents: 150000, justifiedCents: 90000, returnedCents: 30000, attachmentId: deposit,
+  });
+  const rights = (await readOperation()).events[0];
+  assert.equal(rights.data.deliveredCents - rights.data.justifiedCents - rights.data.returnedCents, 30000);
+  await writeOperation({
+    action: "actualizar_comprobacion", entryId: rights.id, date: "2026-12-03", justifiedCents: 120000, returnedCents: 30000,
+  });
+  const invoice = { date: "2026-12-02", invoice: "QA-01", baseCents: 100000, taxCents: 16000 };
+  await writeOperation({ action: "factura_cliente", ...invoice, attachmentId: deposit }, 400);
+  await writeOperation({ action: "factura_cliente", ...invoice });
+  const invoiceId = (await readOperation()).events[0].id;
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-01" }, 400);
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-03", attachmentId: deposit });
+  await writeOperation({ action: "registrar_pago_factura", entryId: invoiceId, date: "2026-12-04" }, 409);
+  await writeOperation({ action: "honorarios_proveedor", ...invoice, invoice: "QA-02", provider: "Proveedor ficticio" });
   await writeOperation(transition(0, "En revisión", deposit), 400);
   await writeOperation(transition(0, "En revisión", resultFile));
   assert.equal((await readOperation()).procedures[1].stage, "Recibido");

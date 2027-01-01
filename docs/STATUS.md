@@ -177,3 +177,9 @@ Pasaron lint, tipos, compilaciones de Next.js y NestJS, 11 pruebas unitarias y 5
 El alta solicita tipo de cliente. La persona física se registra con nombre y CURP. La persona moral se registra con razón social y RFC manuales mientras se prepara el catálogo. El formulario y la API validan el formato. El gestor responsable puede clasificar un expediente anterior desde su ficha. La bandeja conserva su resumen sin identificadores fiscales.
 
 Pasaron lint, tipos, compilación de web y API, 12 pruebas unitarias, 5 de integración y 8 de navegador en escritorio y móvil emulado. La integración verificó correcciones, reintentos y privacidad de la bandeja. PostgreSQL 17 aplicó el SQL versionado en una base nueva y en una base con un expediente anterior a la migración. La descarga local del motor nativo de Prisma respondió HTTP 403. Queda pendiente desplegar en AWS.
+
+## Candidato de operación de los tres módulos
+
+Gestoría conserva la toma, el avance independiente de cada trámite, la revisión, la entrega y el cierre. Incorpora comprobación de derechos y seguimiento del pago de facturas del cliente y del proveedor. Asistencia llega desde Cabina hasta el cierre con constancias y visto bueno de Coordinación. Mediación registra el recorrido con convenio hasta la entrega, y el cierre sin convenio con motivo.
+
+Pasaron lint, comprobación de tipos y compilación, 12 pruebas unitarias, 5 de integración con PostgreSQL 17 y 8 de navegador. Las pruebas autenticadas recorrieron Asistencia y Mediación hasta el cierre con cargas y descargas sintéticas. PostgreSQL conservó una apertura anterior a la migración y permitió la escritura al rol de API con los permisos nuevos. La revisión en AWS y los perfiles operativos de producción quedan pendientes. [Recorrido de validación](OPERACION-TRES-MODULOS.md)

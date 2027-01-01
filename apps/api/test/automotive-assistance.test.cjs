@@ -44,10 +44,14 @@ test("Cabina guarda siniestros, aísla cuentas y registra asignación, contacto 
   const read = "AUTOMOTIVE_ASSISTANCE_READ";
   const create = "AUTOMOTIVE_ASSISTANCE_CREATE";
   const operate = "AUTOMOTIVE_ASSISTANCE_OPERATE";
+  const coordinate = "AUTOMOTIVE_ASSISTANCE_COORDINATE";
+  const approve = "AUTOMOTIVE_ASSISTANCE_APPROVE";
   await database.tenant.createMany({ data: [tenantId, otherTenantId].map((id) => ({ id, slug: `test-${id}` })) });
   await database.tenantMembership.createMany({ data: [
     { tenantId, issuer, subject: "cabina", permissions: [read, create, operate] },
     { tenantId, issuer, subject: "lector", permissions: [read] },
+    { tenantId, issuer, subject: "coordinacion", permissions: [read, coordinate] },
+    { tenantId, issuer, subject: "supervision", permissions: [read, approve] },
     { tenantId, issuer, subject: "capturista", permissions: [create] },
     { tenantId, issuer, subject: "gestor", permissions: ["VEHICLE_CAPTURE_READ"] },
     { tenantId, issuer, subject: "inactivo", permissions: [read, create, operate], active: false },
@@ -64,10 +68,10 @@ test("Cabina guarda siniestros, aísla cuentas y registra asignación, contacto 
       method: body ? "POST" : "GET",
       headers: {
         ...(subject && { Authorization: `Bearer ${await token(subject)}` }),
-        ...(body && { "Content-Type": "application/json" }),
+        ...(body && !(body instanceof FormData) && { "Content-Type": "application/json" }),
         ...(id && { "Idempotency-Key": id }),
       },
-      body: body && JSON.stringify(body),
+      body: body instanceof FormData ? body : body && JSON.stringify(body),
     });
   }
 
@@ -131,6 +135,40 @@ test("Cabina guarda siniestros, aísla cuentas y registra asignación, contacto 
   assert.equal(detail.events[0].movement.action, "turnar");
   assert.equal(detail.events[0].ownAction, false);
   assert.equal(detail.events.at(-1).movement.action, "recibir");
+
+  const legalNote = { performedOn: "2026-12-03", note: "Actuación sintética registrada" };
+  const coordinator = { subject: "coordinacion" };
+  const supervisor = { subject: "supervision" };
+  assert.equal((await move(8, "registrar_actuacion", legalNote)).status, 403);
+  assert.equal((await move(8, "registrar_actuacion", legalNote, coordinator)).status, 204);
+  const form = new FormData();
+  form.set("revision", "9");
+  form.set("file", new Blob(["%PDF-1.7\nArchivo sintético de prueba"]), "actuacion.pdf");
+  assert.equal((await request({ path: `/${id}/archivos`, body: form })).status, 403);
+  const upload = await request({ ...coordinator, path: `/${id}/archivos`, body: form });
+  assert.equal(upload.status, 201);
+  const file = await upload.json();
+  const proposal = { outcome: "resuelto", concludedOn: "2026-12-03", reason: "Atendido", note: "Constancia incorporada", supportId: file.id };
+  assert.equal((await move(10, "solicitar_cierre", { ...proposal, supportId: randomUUID() }, coordinator)).status, 400);
+  assert.equal((await move(10, "solicitar_cierre", proposal, coordinator)).status, 204);
+  assert.equal((await move(11, "aprobar_cierre", { note: "Revisado" }, coordinator)).status, 403);
+  assert.equal((await move(11, "devolver_cierre", { note: "Completar relato" }, supervisor)).status, 204);
+  assert.equal((await move(12, "solicitar_cierre", proposal, coordinator)).status, 204);
+  assert.equal((await move(12, "aprobar_cierre", { note: "Validado" }, supervisor)).status, 409);
+  assert.equal((await move(13, "aprobar_cierre", { note: "Validado" }, supervisor)).status, 204);
+  assert.equal((await move(14, "registrar_actuacion", legalNote, coordinator)).status, 409);
+  const closed = await (await request({ path: `/${id}`, ...supervisor })).json();
+  assert.equal(closed.stage, "concluido");
+  assert.equal(closed.canApprove, true);
+  assert.equal(closed.canCoordinate, false);
+  assert.equal(closed.files[0].id, file.id);
+  assert.equal(closed.events[0].movement.action, "aprobar_cierre");
+  const download = await request({ path: `/${id}/archivos/${file.id}`, subject: "lector" });
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get("content-disposition"), /^attachment/);
+  assert.match(await download.text(), /^%PDF-/);
+  assert.equal((await request({ path: `/${appointment.caseId}/archivos/${file.id}` })).status, 404);
+  assert.equal((await request({ path: `/${id}/archivos/${file.id}`, account: otherTenantId, subject: "otra-cuenta" })).status, 404);
 
   for (const [revision, movement, status] of [
     [0, { action: "asignar", lawyer: "Abogado ficticio" }, 204],

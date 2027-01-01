@@ -34,6 +34,7 @@ model Case {
   vehicleManagementCapture VehicleManagementCapture?
   automotiveAssistance AutomotiveAssistance?
   mediation Mediation?
+  evidence CaseEvidence[]
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
@@ -104,6 +105,9 @@ enum TenantPermission {
   AUTOMOTIVE_ASSISTANCE_OPERATE
   MEDIATION_CREATE
   MEDIATION_READ
+  AUTOMOTIVE_ASSISTANCE_COORDINATE
+  AUTOMOTIVE_ASSISTANCE_APPROVE
+  MEDIATION_OPERATE
 }
 
 model TenantMembership {
@@ -233,6 +237,9 @@ model Mediation {
   insuredName  String   @map("insured_name")
   entity       String
   intake       Json
+  stage        String   @default("abierto")
+  revision     Int      @default(0)
+  events       MediationEvent[]
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   actorIssuer  String   @map("actor_issuer")
   actorSubject String   @map("actor_subject")
@@ -241,4 +248,35 @@ model Mediation {
   @@id([tenantId, caseId])
   @@unique([tenantId, folio])
   @@map("mediation")
+}
+
+model MediationEvent {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  caseId       String   @map("case_id") @db.Uuid
+  revision     Int
+  actorIssuer  String   @map("actor_issuer")
+  actorSubject String   @map("actor_subject")
+  movement     Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  mediation    Mediation @relation(fields: [tenantId, caseId], references: [tenantId, caseId], onDelete: Cascade)
+
+  @@id([tenantId, caseId, revision])
+  @@map("mediation_events")
+}
+
+model CaseEvidence {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  caseId    String   @map("case_id") @db.Uuid
+  id        String   @db.Uuid
+  name      String
+  mediaType String   @map("media_type")
+  size      Int
+  content   Bytes
+  actorIssuer  String @map("actor_issuer")
+  actorSubject String @map("actor_subject")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  case      Case     @relation(fields: [tenantId, caseId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, caseId, id])
+  @@map("case_evidence")
 }

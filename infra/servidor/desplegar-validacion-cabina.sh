@@ -6,13 +6,13 @@ r360_mode=${1:-desplegar}
 r360_subject=${2:-}
 case "$r360_mode" in
   desplegar) [[ $# -le 1 ]] || exit 2 ;;
-  acceso|alta-cliente)
+  acceso|alta-cliente|operacion)
     if [[ $# -ne 2 || ! "$r360_subject" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
       echo 'Indica el sub de Cognito de la cuenta de prueba.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Uso: desplegar-validacion.sh [desplegar | acceso SUB | alta-cliente SUB]' >&2; exit 2 ;;
+  *) echo 'Uso: desplegar-validacion.sh [desplegar | acceso SUB | alta-cliente SUB | operacion SUB]' >&2; exit 2 ;;
 esac
 
 r360_domain=validacion.r360legal.mx
@@ -291,19 +291,25 @@ R360_CLIENTE
   esac
 fi
 
-if [[ "$r360_mode" == acceso ]]; then
-  r360_stage='habilitar Cabina para la membresía de prueba'
+if [[ "$r360_mode" == acceso || "$r360_mode" == operacion ]]; then
+  r360_stage='habilitar la operación para la membresía de prueba'
   for r360_service in api web; do
     r360_running=$("${r360_compose[@]}" ps -q "$r360_service")
     r360_running_sha=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$r360_running")
     [[ "$r360_running_sha" == "$r360_sha" ]] ||
-      r360_fail 'Primero publica la versión de Gestoría y Cabina.'
+      r360_fail 'Primero publica esta versión en validación.'
   done
-  "${r360_psql[@]}" >"$r360_release/acceso.log" 2>&1 <<'R360_CABINA'
+  "${r360_psql[@]}" -v "modo=$r360_mode" >"$r360_release/acceso.log" 2>&1 <<'R360_CABINA'
 WITH granted(permission) AS (
-  VALUES ('AUTOMOTIVE_ASSISTANCE_READ'::public."TenantPermission"),
-         ('AUTOMOTIVE_ASSISTANCE_CREATE'::public."TenantPermission"),
-         ('AUTOMOTIVE_ASSISTANCE_OPERATE'::public."TenantPermission")
+  SELECT permission::public."TenantPermission"
+  FROM (VALUES
+    ('AUTOMOTIVE_ASSISTANCE_READ', false), ('AUTOMOTIVE_ASSISTANCE_CREATE', false), ('AUTOMOTIVE_ASSISTANCE_OPERATE', false),
+    ('AUTOMOTIVE_ASSISTANCE_COORDINATE', true), ('AUTOMOTIVE_ASSISTANCE_APPROVE', true),
+    ('MEDIATION_READ', true), ('MEDIATION_CREATE', true), ('MEDIATION_OPERATE', true),
+    ('VEHICLE_CAPTURE_READ', true), ('VEHICLE_CAPTURE_CREATE', true), ('VEHICLE_CAPTURE_EDIT', true),
+    ('VEHICLE_CAPTURE_REVIEW', true), ('VEHICLE_CAPTURE_CLOSE', true)
+  ) AS requested(permission, full_workflow)
+  WHERE NOT full_workflow OR :'modo' = 'operacion'
 ),
 enabled AS (
   UPDATE public.tenant_memberships AS membership
@@ -321,7 +327,11 @@ SELECT count(*) FROM enabled;
 R360_CABINA
   [[ "$(<"$r360_release/acceso.log")" == 1 ]] ||
     r360_fail 'El sub no corresponde a una membresía activa de esta cuenta de validación.'
-  printf 'CABINA HABILITADA\nhttps://%s/asistencia\n' "$r360_domain"
+  if [[ "$r360_mode" == operacion ]]; then
+    printf 'OPERACIÓN DE LOS TRES MÓDULOS HABILITADA\nhttps://%s/\n' "$r360_domain"
+  else
+    printf 'CABINA HABILITADA\nhttps://%s/asistencia\n' "$r360_domain"
+  fi
   exit 0
 fi
 
@@ -393,7 +403,11 @@ echo 'Aplicando las migraciones en RDS.'
 "${r360_compose[@]}" --profile migration run --rm --no-deps --pull never --interactive=false -T migrate \
   </dev/null >"$r360_release/migraciones.log" 2>&1
 echo 'Comprobando los permisos de la API.'
-docker run --rm -i "${r360_pg_connection[@]}" "$r360_pg" psql -XqAt -v ON_ERROR_STOP=1 \
+r360_followup=false
+if [[ -f "$r360_tmp/source/packages/database/prisma/migrations/20261209000000_case_followup/migration.sql" ]]; then
+  r360_followup=true
+fi
+docker run --rm -i "${r360_pg_connection[@]}" "$r360_pg" psql -XqAt -v ON_ERROR_STOP=1 -v "seguimiento=$r360_followup" \
   >"$r360_release/permisos.log" 2>&1 <<'R360_PRIVILEGES'
 SELECT has_sequence_privilege('r360_api','public.vehicle_capture_assignment_events_id_seq','USAGE')
   AND has_table_privilege('r360_api','public.vehicle_capture_assignment_events','SELECT')
@@ -405,7 +419,15 @@ SELECT has_sequence_privilege('r360_api','public.vehicle_capture_assignment_even
   AND has_table_privilege('r360_api','public.automotive_assistance_events','INSERT')
   AND has_table_privilege('r360_api','public.automotive_assistance_counters','SELECT')
   AND has_table_privilege('r360_api','public.automotive_assistance_counters','INSERT')
-  AND has_table_privilege('r360_api','public.automotive_assistance_counters','UPDATE');
+  AND has_table_privilege('r360_api','public.automotive_assistance_counters','UPDATE')
+  AND (CASE WHEN :'seguimiento'::boolean THEN
+    has_column_privilege('r360_api','public.mediation','stage','UPDATE')
+    AND has_column_privilege('r360_api','public.mediation','revision','UPDATE')
+    AND has_table_privilege('r360_api','public.mediation_events','SELECT')
+    AND has_table_privilege('r360_api','public.mediation_events','INSERT')
+    AND has_table_privilege('r360_api','public.case_evidence','SELECT')
+    AND has_table_privilege('r360_api','public.case_evidence','INSERT')
+  ELSE true END);
 R360_PRIVILEGES
 [[ "$(<"$r360_release/permisos.log")" == t ]] ||
   r360_fail 'Faltan permisos del rol de operación. La API y la web anteriores siguen activas.'

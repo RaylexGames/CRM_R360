@@ -25,10 +25,15 @@ export const vehicleRevisionSchema = z.number().int().min(0).max(2_147_483_646);
 const note = z.string().trim().min(1).max(500);
 const optionalId = z.uuid().optional();
 const reference = z.string().trim().max(120);
+const cents = z.number().int().nonnegative().max(99_999_999_999);
+const billing = {
+  date: z.iso.date(), invoice: reference.min(1), baseCents: cents, taxCents: cents,
+  paidOn: z.iso.date().optional(), attachmentId: optionalId,
+};
 const expense = z.strictObject({
   action: z.literal("movimiento"),
   kind: z.enum(expenseKinds),
-  amountCents: z.number().int().nonnegative().max(99_999_999_999),
+  amountCents: cents,
   date: z.iso.date(),
   method: reference.optional(),
   reference: reference.optional(),
@@ -43,6 +48,20 @@ export const vehicleOperationActionSchema = z.discriminatedUnion("action", [
     attachmentId: optionalId,
   }),
   expense,
+  z.strictObject({
+    action: z.literal("comprobar_derechos"), date: z.iso.date(), method: z.enum(["efectivo", "transferencia"]),
+    deliveredCents: cents.min(1), justifiedCents: cents, returnedCents: cents,
+    reference: reference.optional(), attachmentId: optionalId,
+  }),
+  z.strictObject({ action: z.literal("factura_cliente"), ...billing }).refine(({ date, paidOn }) => !paidOn || paidOn >= date),
+  z.strictObject({
+    action: z.literal("honorarios_proveedor"), provider: z.string().trim().min(1).max(150), ...billing,
+  }).refine(({ date, paidOn }) => !paidOn || paidOn >= date),
+  z.strictObject({
+    action: z.literal("actualizar_comprobacion"), entryId: z.uuid(), date: z.iso.date(),
+    justifiedCents: cents, returnedCents: cents, attachmentId: optionalId,
+  }),
+  z.strictObject({ action: z.literal("registrar_pago_factura"), entryId: z.uuid(), date: z.iso.date(), attachmentId: optionalId }),
   z.strictObject({ action: z.literal("concluir"), note }),
   z.strictObject({ action: z.literal("reabrir"), note, index: z.number().int().min(0).max(5).optional() }),
 ]);

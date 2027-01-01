@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Operación de Gestoría, Asistencia Legal y Mediación
+
+- Gestoría registra entrega y comprobación de derechos, factura del cliente y honorarios del proveedor. Conserva el historial de comprobaciones y pagos.
+- Asistencia incorpora actuaciones de Coordinación, constancias y un cierre sujeto a visto bueno, con devolución para correcciones.
+- Mediación registra asignación, conciliación, visto bueno, firma, registro ante el TSJ cuando aplica, entrega y conclusión. Incluye cierre sin convenio. [Recorrido de validación](docs/OPERACION-TRES-MODULOS.md)
+
 ## Identificación del cliente en Gestoría
 
 - El alta distingue persona física con nombre y CURP y persona moral con razón social y RFC. El formulario y la API validan el formato de la identificación.

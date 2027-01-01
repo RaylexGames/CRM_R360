@@ -87,54 +87,190 @@ function ProcedureCard({ operation, index, onSave }: {
   );
 }
 
-function Expenses({ operation, formVersion, onSave }: {
+const financialLabel = {
+  comprobar_derechos: "Entrega y comprobación de derechos",
+  factura_cliente: "Factura del cliente",
+  honorarios_proveedor: "Honorarios del proveedor",
+} as const;
+
+type ExpenseKind = keyof typeof financialLabel | (typeof expenseKinds)[number];
+
+function formatCents(cents: number) {
+  return money.format(cents / 100);
+}
+
+function ExpenseAmount({ name, label, positive = false }: { name: string; label: string; positive?: boolean }) {
+  return <label>{label} (MXN)
+    <input name={name} className={field} type="number" min={positive ? "0.01" : "0"}
+      max="999999999.99" step="0.01" required />
+  </label>;
+}
+
+type FinancialEvent = Extract<VehicleOperationAction, { action: "movimiento" | keyof typeof financialLabel }>;
+type FinancialAdjustment = Extract<VehicleOperationAction, { action: "actualizar_comprobacion" | "registrar_pago_factura" }>;
+
+function financialAction(kind: ExpenseKind, data: FormData): FinancialEvent {
+  const amount = (key: string) => Math.round(Number(text(data, key)) * 100);
+  const common = { date: text(data, "date"), attachmentId: text(data, "file") || undefined };
+  const reference = text(data, "reference") || undefined;
+  if (kind === "comprobar_derechos") return {
+    ...common, action: kind, method: text(data, "method") === "transferencia" ? "transferencia" : "efectivo", reference,
+    deliveredCents: amount("delivered"), justifiedCents: amount("justified"), returnedCents: amount("returned"),
+  };
+  const billing = { ...common, invoice: text(data, "invoice"), baseCents: amount("amount"), taxCents: amount("tax"), paidOn: text(data, "paidOn") || undefined };
+  if (kind === "factura_cliente") return { action: kind, ...billing };
+  if (kind === "honorarios_proveedor") return { action: kind, provider: text(data, "provider"), ...billing };
+  return { ...common, action: "movimiento", kind, amountCents: amount("amount"), method: text(data, "method") || undefined, reference };
+}
+
+function financialEventDetails(entry: FinancialEvent) {
+  if (entry.action === "movimiento") return {
+    label: `${expenseLabel[entry.kind]} · ${formatCents(entry.amountCents)}`,
+    text: [entry.date, entry.method, entry.reference].filter(Boolean).join(" · "),
+  };
+  if (entry.action === "comprobar_derechos") return {
+    label: `${financialLabel[entry.action]} · Saldo ${formatCents(entry.deliveredCents - entry.justifiedCents - entry.returnedCents)}`,
+    text: [entry.date, entry.method, `Entregado ${formatCents(entry.deliveredCents)}`, `Comprobado ${formatCents(entry.justifiedCents)}`,
+      `Devuelto ${formatCents(entry.returnedCents)}`, entry.reference].filter(Boolean).join(" · "),
+  };
+  return {
+    label: `${financialLabel[entry.action]} · ${formatCents(entry.baseCents + entry.taxCents)}`,
+    text: [entry.date, entry.action === "honorarios_proveedor" ? entry.provider : undefined, `Factura ${entry.invoice}`,
+      `Subtotal ${formatCents(entry.baseCents)}`, `IVA ${formatCents(entry.taxCents)}`, entry.paidOn ? `Pago ${entry.paidOn}` : "Fecha de pago pendiente"].filter(Boolean).join(" · "),
+  };
+}
+
+function isFinancialEvent(data: VehicleOperation["events"][number]["data"]): data is FinancialEvent {
+  return data.action === "movimiento" || data.action === "comprobar_derechos" || data.action === "factura_cliente" || data.action === "honorarios_proveedor";
+}
+
+function Expenses({ operation, formVersion, onSave, onOlder }: {
   operation: VehicleOperation;
   formVersion: number;
   onSave: (change: VehicleOperationAction) => Promise<void>;
+  onOlder: () => Promise<void>;
 }) {
-  const [kind, setKind] = useState<(typeof expenseKinds)[number]>("derechos");
-  const entries = operation.events.flatMap(({ data, id }) => data.action === "movimiento" ? [{ ...data, id }] : []);
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void onSave({
-      action: "movimiento", kind, amountCents: Math.round(Number(text(data, "amount")) * 100),
-      date: text(data, "date"), method: text(data, "method") || undefined, reference: text(data, "reference") || undefined,
-      attachmentId: text(data, "file") || undefined,
-    });
+  const [kind, setKind] = useState<ExpenseKind>("comprobar_derechos");
+  const [selectedEntry, selectEntry] = useState("");
+  const updates = new Map<string, FinancialAdjustment>();
+  for (const { data } of operation.events) {
+    if ((data.action === "actualizar_comprobacion" || data.action === "registrar_pago_factura") && !updates.has(data.entryId)) {
+      updates.set(data.entryId, data);
+    }
   }
-  const files = operation.files.filter((file) => kind === "factura" ? file.kind === "factura_servicio" : file.kind === "deposito");
+  const entries = operation.events.flatMap(({ data, id }) => {
+    if (!isFinancialEvent(data)) return [];
+    const update = updates.get(id);
+    if (data.action === "comprobar_derechos" && update?.action === "actualizar_comprobacion") {
+      return [{ id, data, ...financialEventDetails({ ...data, justifiedCents: update.justifiedCents, returnedCents: update.returnedCents }) }];
+    }
+    if ((data.action === "factura_cliente" || data.action === "honorarios_proveedor") && update?.action === "registrar_pago_factura") {
+      return [{ id, data, ...financialEventDetails({ ...data, paidOn: update.date }) }];
+    }
+    return [{ id, data, ...financialEventDetails(data) }];
+  });
+  const adjustments = entries.filter(({ id, data }) => data.action === "comprobar_derechos" ||
+    ((data.action === "factura_cliente" || data.action === "honorarios_proveedor") && !data.paidOn && !updates.has(id)));
+  const entryToUpdate = adjustments.find(({ id }) => id === selectedEntry);
+  const reconcile = entryToUpdate?.data.action === "comprobar_derechos";
+  function updateEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!entryToUpdate) return;
+    const data = new FormData(event.currentTarget);
+    const common = { entryId: entryToUpdate.id, date: text(data, "date"), attachmentId: text(data, "file") || undefined };
+    void onSave(reconcile ? {
+      ...common, action: "actualizar_comprobacion", justifiedCents: Math.round(Number(text(data, "justified")) * 100),
+      returnedCents: Math.round(Number(text(data, "returned")) * 100),
+    } : { ...common, action: "registrar_pago_factura" });
+  }
+  const rights = kind === "comprobar_derechos";
+  const billing = kind === "factura_cliente" || kind === "honorarios_proveedor";
+  const files = operation.files.filter((file) => billing || kind === "factura" ? file.kind === "factura_servicio" : file.kind === "deposito");
   return (
     <details className={box}>
       <summary className="cursor-pointer text-lg font-semibold">Pagos y facturación</summary>
       {operation.reportedBalanceCents !== null && (
-        <p className="mt-3 text-sm font-semibold">Saldo informado · {money.format(operation.reportedBalanceCents / 100)}</p>
+        <p className="mt-3 text-sm font-semibold">Saldo informado · {formatCents(operation.reportedBalanceCents)}</p>
       )}
       {entries.length === 0 && <p className="mt-3 text-sm text-slate-600">Todavía no hay movimientos registrados.</p>}
       {entries.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-200">
           {entries.map((entry) => (
             <li key={entry.id} className="py-2 text-sm">
-              <span className="font-semibold">{expenseLabel[entry.kind]} · {money.format(entry.amountCents / 100)}</span>
-              <span className="block break-words text-slate-700">{[entry.date, entry.method, entry.reference].filter(Boolean).join(" · ")}</span>
+              <span className="font-semibold">{entry.label}</span>
+              <span className="block break-words text-slate-700">{entry.text}</span>
             </li>
           ))}
         </ul>
       )}
+      {operation.nextBefore !== null && <button type="button" onClick={() => void onOlder()} className="mb-2 mt-3 text-sm font-semibold text-teal-900 underline">
+        Cargar más registros
+      </button>}
+      {!operation.closedAt && operation.canWork && adjustments.length > 0 && (
+        <details className="mt-3 rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer font-medium">Actualizar un registro</summary>
+          <form key={`${formVersion}:${selectedEntry}`} method="dialog" onSubmit={updateEntry} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label>Registro
+              <select className={field} required value={entryToUpdate?.id ?? ""} onChange={(event) => selectEntry(event.target.value)}>
+                <option value="">Selecciona una entrega de derechos o una factura pendiente</option>
+                {adjustments.map(({ id, label, data }) => <option key={id} value={id}>
+                  {data.date} · {label}{data.action !== "movimiento" && "invoice" in data ? ` · ${data.invoice}` : ""}
+                </option>)}
+              </select>
+            </label>
+            {entryToUpdate && <>
+              <label>{reconcile ? "Fecha de comprobación" : "Fecha de pago"}
+                <input name="date" className={field} type="date" min={entryToUpdate.data.date} required />
+              </label>
+              {reconcile && <>
+                <ExpenseAmount name="justified" label="Total comprobado a la fecha" />
+                <ExpenseAmount name="returned" label="Total devuelto a la fecha" />
+              </>}
+              <label>Comprobante<select name="file" className={field}><option value="">Sin comprobante</option>
+                {operation.files.filter(({ kind }) => kind === "deposito").map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select></label>
+              <div className="sm:col-span-2"><button type="submit" className={submit}>{reconcile ? "Guardar comprobación" : "Registrar pago"}</button></div>
+            </>}
+          </form>
+        </details>
+      )}
       {!operation.closedAt && operation.canWork && (
-        <form key={formVersion} method="dialog" onSubmit={save} className="mt-4 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2">
+        <form key={formVersion} method="dialog" onSubmit={(event) => {
+          event.preventDefault();
+          void onSave(financialAction(kind, new FormData(event.currentTarget)));
+        }} className="mt-4 grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2">
           <label>Concepto
-            <select className={field} value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
-              {expenseKinds.map((key) => <option value={key} key={key}>{expenseLabel[key]}</option>)}
+            <select className={field} value={kind} onChange={(event) => setKind(event.target.value as ExpenseKind)}>
+              <optgroup label="Derechos y facturación">
+                {Object.entries(financialLabel).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+              </optgroup>
+              <optgroup label="Otros movimientos">
+                {expenseKinds.map((key) => <option value={key} key={key}>{expenseLabel[key]}</option>)}
+              </optgroup>
             </select>
           </label>
-          <label>Importe en pesos<input name="amount" className={field} type="number" min={kind === "saldo" ? "0" : "0.01"}
-            max="999999999.99" step="0.01" required /></label>
-          <label>Fecha<input name="date" className={field} type="date" required /></label>
-          <label>Método de pago<input name="method" className={field} maxLength={120} required={kind === "pago" || kind === "anticipo"} /></label>
-          <label>Referencia<input name="reference" className={field} maxLength={120} required={kind === "factura"} /></label>
-          {files.length > 0 && <label>Comprobante<select name="file" className={field}><option value="">Sin comprobante</option>
-            {files.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}</select></label>}
+          <div key={kind} className="contents">
+            <label>{billing ? "Fecha de factura" : "Fecha"}<input name="date" className={field} type="date" required /></label>
+            {rights ? <>
+              <label>Método de entrega<select name="method" className={field}><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select></label>
+              <ExpenseAmount name="delivered" label="Importe entregado" positive />
+              <ExpenseAmount name="justified" label="Importe comprobado" />
+              <ExpenseAmount name="returned" label="Importe devuelto" />
+              <label>Referencia<input name="reference" className={field} maxLength={120} /></label>
+            </> : billing ? <>
+              {kind === "honorarios_proveedor" && <label>Proveedor<input name="provider" className={field} maxLength={150} required /></label>}
+              <label>Número de factura<input name="invoice" className={field} maxLength={120} required /></label>
+              <ExpenseAmount name="amount" label={kind === "honorarios_proveedor" ? "Honorarios antes de IVA" : "Subtotal"} />
+              <ExpenseAmount name="tax" label="IVA" />
+              <label>Fecha de pago<input name="paidOn" className={field} type="date" /></label>
+            </> : <>
+              <ExpenseAmount name="amount" label="Importe" positive={kind !== "saldo"} />
+              <label>Método de pago<input name="method" className={field} maxLength={120} required={kind === "pago" || kind === "anticipo"} /></label>
+              <label>Referencia<input name="reference" className={field} maxLength={120} required={kind === "factura"} /></label>
+            </>}
+            {files.length > 0 && <label>Comprobante<select name="file" className={field}><option value="">Sin comprobante</option>
+              {files.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}</select></label>}
+          </div>
           <div className="sm:col-span-2"><button type="submit" className={submit}>Registrar movimiento</button></div>
         </form>
       )}
@@ -300,7 +436,7 @@ export function OperationPanel({ path, section, captureRevision, disabled, onBus
               </form>
             )}
           </details>
-          {section === "seguimiento" && <Expenses formVersion={formVersion} operation={operation} onSave={change} />}
+          {section === "seguimiento" && <Expenses formVersion={formVersion} operation={operation} onSave={change} onOlder={olderEvents} />}
           {operation.canClose && section === "seguimiento" && (
             <details className={box}>
               <summary className="cursor-pointer text-lg font-semibold">Conclusión del expediente</summary>
@@ -324,10 +460,15 @@ export function OperationPanel({ path, section, captureRevision, disabled, onBus
               {operation.events.map((event) => {
                 const data = event.data;
                 const label = data.action === "estado" ? data.stage : data.action === "archivo" ? fileLabel[data.kind] :
-                  data.action === "movimiento" ? expenseLabel[data.kind] : data.action === "concluir" ? "Expediente concluido" : "Expediente reabierto";
+                  isFinancialEvent(data) ? financialEventDetails(data).label :
+                    data.action === "actualizar_comprobacion" ? "Comprobación de derechos actualizada" :
+                      data.action === "registrar_pago_factura" ? "Pago de factura registrado" : data.action === "concluir" ? "Expediente concluido" : "Expediente reabierto";
                 return <li className="py-2" key={event.id}>
                   <p className="font-semibold">{label}</p>
                   <p>{dates.format(new Date(event.date))} · {event.ownAction ? "Tú" : "Otro usuario"}</p>
+                  {data.action === "actualizar_comprobacion" && <p>Comprobado {formatCents(data.justifiedCents)} · Devuelto {formatCents(data.returnedCents)} · {data.date}</p>}
+                  {data.action === "registrar_pago_factura" && <p>Fecha de pago {data.date}</p>}
+                  {isFinancialEvent(data) && <p className="break-words">{financialEventDetails(data).text}</p>}
                   {"note" in data && <p className="break-words">{data.note}</p>}
                 </li>;
               })}

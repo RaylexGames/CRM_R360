@@ -1,31 +1,37 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { assistanceAvailableActions, assistanceMovementSchema, type AssistanceDetail, type AssistanceMovement } from "@r360/shared";
+import { assistanceActionRole, assistanceAvailableActions, assistanceMovementSchema, type AssistanceDetail, type AssistanceMovement } from "@r360/shared";
+import { CaseEvidence } from "../case-evidence";
 import { assistanceCard, detentionLabels, fieldClass, intakeLabels, modeLabels } from "./assistance-fields";
 
 export const stageLabels = {
   recibido: "Recibido", asignado: "Abogado asignado", aceptado: "Asignación aceptada",
-  en_traslado: "En traslado", arribo: "Arribo registrado", contacto: "Contacto confirmado", tramite: "En trámite",
+  en_traslado: "En traslado", arribo: "Arribo registrado", contacto: "Contacto confirmado", tramite: "En trámite con Coordinación", en_revision: "Pendiente de visto bueno", concluido: "Concluido",
 } as const;
 const actionLabels = {
   recibir: "Siniestro registrado", asignar: "Asignar abogado", aceptar: "Confirmar aceptación",
   salir: "Registrar salida", arribar: "Registrar arribo", contactar: "Confirmar contacto",
   registrar_detencion: "Registrar detención", monitorear_detencion: "Registrar seguimiento de detención",
   registrar_liberacion: "Registrar liberación", turnar: "Turnar a Coordinación",
+  registrar_actuacion: "Registrar actuación legal", solicitar_cierre: "Enviar a visto bueno",
+  devolver_cierre: "Devolver a Coordinación", aprobar_cierre: "Aprobar y concluir",
 } as const;
+const outcomeLabels = { resuelto: "Resuelto", sin_continuidad: "Sin continuidad", otro: "Otro" } as const;
 export const assistanceDate = new Intl.DateTimeFormat("es-MX", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Mexico_City",
 });
 
-export function AssistanceDetailView({ detail, canOperate, busy, onSave, onOlder }: {
-  detail: AssistanceDetail; canOperate: boolean; busy: boolean;
-  onSave(movement: AssistanceMovement): Promise<void>; onOlder(): Promise<void>;
+export function AssistanceDetailView({ detail, canOperate, locked, busy, onSave, onOlder, onUpload }: {
+  detail: AssistanceDetail; canOperate: boolean; locked: boolean; busy: boolean;
+  onSave(movement: AssistanceMovement): Promise<void>; onOlder(): Promise<void>; onUpload(): Promise<void>;
 }) {
-  const actions = assistanceAvailableActions(detail);
+  const access = { operate: canOperate, coordinate: detail.canCoordinate, review: detail.canApprove };
+  const actions = locked ? [] : assistanceAvailableActions(detail).filter((option) => access[assistanceActionRole(option)]);
+  const legalFollowup = detail.stage === "tramite" || detail.stage === "en_revision" || detail.stage === "concluido";
   const [selected, setSelected] = useState<AssistanceMovement["action"]>();
   const [error, setError] = useState(false);
-  const action = selected ?? actions[0];
+  const action = selected && actions.includes(selected) ? selected : actions[0];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,9 +51,12 @@ export function AssistanceDetailView({ detail, canOperate, busy, onSave, onOlder
         <p className="mt-2 break-words text-sm text-slate-700">{detail.account} · Siniestro {detail.incidentNumber} · {modeLabels[detail.mode]}</p>
         <p className="mt-2 break-words text-sm text-slate-700">{detentionLabels[detail.detention]}{detail.lawyer && <> · Abogado {detail.lawyer}</>}</p>
       </div>
-      {canOperate && actions.length > 0 && <form onSubmit={submit} className={assistanceCard}>
+      {(legalFollowup || detail.files.length > 0) && <CaseEvidence service="asistencia" caseId={detail.caseId}
+        revision={detail.revision} files={detail.files} canUpload={detail.canCoordinate && detail.stage === "tramite" && !locked}
+        disabled={busy} onUpload={onUpload} card={assistanceCard} field={fieldClass} />}
+      {actions.length > 0 && <form onSubmit={submit} className={assistanceCard}>
         <fieldset disabled={busy} className="min-w-0 space-y-3">
-          <legend className="text-lg font-semibold">Seguimiento de Cabina</legend>
+          <legend className="text-lg font-semibold">{legalFollowup ? "Seguimiento legal" : "Seguimiento de Cabina"}</legend>
           <label className="block text-sm font-medium">Movimiento
             <select name="action" className={fieldClass} value={action ?? ""} onChange={(event) => {
               setSelected(event.target.value as AssistanceMovement["action"]);
@@ -65,6 +74,31 @@ export function AssistanceDetailView({ detail, canOperate, busy, onSave, onOlder
               <input name="coordinator" required maxLength={150} className={fieldClass} />
             </label>
           </>}
+          {action === "registrar_actuacion" && <label className="block text-sm font-medium">Fecha de la actuación
+            <input name="performedOn" type="date" required className={fieldClass} />
+          </label>}
+          {action === "solicitar_cierre" && <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">Tipo de conclusión
+              <select name="outcome" required className={fieldClass}>
+                {Object.entries(outcomeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-medium">Fecha de conclusión legal
+              <input name="concludedOn" type="date" required className={fieldClass} />
+            </label>
+            <label className="text-sm font-medium">Motivo
+              <input name="reason" maxLength={150} required className={fieldClass} />
+            </label>
+            <label className="text-sm font-medium">Constancia del cierre
+              <select name="supportId" required className={fieldClass} defaultValue="">
+                <option value="">{detail.files.length ? "Selecciona un archivo" : "Adjunta primero una constancia"}</option>
+                {detail.files.map((file) => <option key={file.id} value={file.id}>{file.name}</option>)}
+              </select>
+            </label>
+          </div>}
+          {action === "aprobar_cierre" && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            Al aprobar, el expediente quedará concluido y su bitácora seguirá disponible.
+          </p>}
           <label className="block text-sm font-medium">{action === "turnar" ? "Constancia del turnado" : "Nota del movimiento"}
             <textarea key={action} name="note" rows={2} maxLength={500} className={fieldClass}
               required={action !== "asignar" && action !== "aceptar" && action !== "salir" && action !== "arribar"} />
@@ -93,9 +127,13 @@ export function AssistanceDetailView({ detail, canOperate, busy, onSave, onOlder
           {detail.events.map(({ revision, date, ownAction, movement }) => (
             <li key={revision} className="break-words py-2 text-sm">
               <p className="font-semibold">{actionLabels[movement.action]}</p>
-              <p className="text-slate-700"><time dateTime={date}>{assistanceDate.format(new Date(date))}</time> · {ownAction ? "Tú" : "Equipo de Cabina"}</p>
+              <p className="text-slate-700"><time dateTime={date}>{assistanceDate.format(new Date(date))}</time> · {ownAction ? "Tú" : "Equipo de Asistencia"}</p>
               {movement.action === "asignar" && <p>{movement.lawyer}</p>}
               {movement.action === "turnar" && <p>{movement.coordinator}</p>}
+              {movement.action === "registrar_actuacion" && <p>Fecha de la actuación {movement.performedOn}</p>}
+              {movement.action === "solicitar_cierre" && <p>{outcomeLabels[movement.outcome]} · {movement.concludedOn} · {movement.reason} ·{" "}
+                <a className="workspace-text-link" href={`/api/expedientes/asistencia/${detail.caseId}/archivos/${movement.supportId}`}>Constancia del cierre</a>
+              </p>}
               {"note" in movement && movement.note && <p>{movement.note}</p>}
             </li>
           ))}
