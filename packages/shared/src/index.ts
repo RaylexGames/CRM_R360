@@ -26,6 +26,7 @@ export {
   vehicleManagementProceduresSchema,
   vehicleManagementReferenceSchema,
   vehicleManagementSearchTextSchema,
+  vehicleManagementOpeningDateSchema,
   vehicleManagementSearchSectionSchema,
   type VehicleManagementSearchSection,
   vehicleManagementTraySchema,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { VehicleDocumentReceipt, VehicleManagementCapture, VehicleOperation } from "@r360/shared";
+import type { ProcedureStage, VehicleDocumentReceipt, VehicleManagementCapture, VehicleOperation } from "@r360/shared";
 import { AssignmentHistory } from "./assignment-history";
 import { CaptureForm, type StoredCapture } from "./capture-form";
 import { CaptureList } from "./capture-list";
@@ -20,8 +20,20 @@ const statusMessages: Record<number, string> = {
 const secondaryButton = "rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900 disabled:opacity-60";
 const detailTabs = [
   { key: "datos", label: "Datos del expediente" },
+  { key: "documentos", label: "Documentos" },
   { key: "seguimiento", label: "Seguimiento" },
 ] as const;
+type DetailTab = (typeof detailTabs)[number]["key"];
+const nextStep = {
+  Recibido: { label: "Verificar documentos", tab: "documentos" },
+  "Documentación Incompleta": { label: "Completar documentos", tab: "documentos" },
+  "Documentación completa": { label: "Iniciar trámite", tab: "seguimiento" },
+  "En proceso": { label: "Preparar resultado", tab: "seguimiento" },
+  "En revisión": { label: "En espera de revisión", tab: null },
+  Listo: { label: "Registrar entrega", tab: "seguimiento" },
+  Entregado: { label: null, tab: null },
+  Cancelado: { label: null, tab: null },
+} as const satisfies Record<ProcedureStage, { label: string | null; tab: DetailTab | null }>;
 
 async function captureRequest(path: string, init?: RequestInit): Promise<StoredCapture> {
   const response = await fetch(path, { ...init, cache: "no-store" });
@@ -38,9 +50,9 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
   initialReference?: string;
 }) {
   const [view, setView] = useState<"lista" | "nueva" | "detalle" | "revision">(initialView);
-  const [detail, setDetail] = useState<(typeof detailTabs)[number]["key"]>("datos");
-  const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [detail, setDetail] = useState<DetailTab>("datos");
   const [record, setRecord] = useState<StoredCapture>();
+  const [savedCapture, setSavedCapture] = useState<Pick<StoredCapture, "caseId" | "revision">>();
   const [reviewId, setReviewId] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [failure, setFailure] = useState<string>();
@@ -50,6 +62,7 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
   const [listVersion, setListVersion] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const busy = isLoading || isSaving;
+  const missingDocuments = record?.documents?.filter(({ status }) => status === "sin_entregar").length ?? 0;
 
   useEffect(() => {
     heading.current?.focus();
@@ -61,6 +74,13 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
     setView(target);
     setRecord(undefined);
     setReviewId(undefined);
+    setSavedCapture(undefined);
+  }
+
+  function openSection(tab: DetailTab) {
+    setMessage(undefined);
+    setFailure(undefined);
+    setDetail(tab);
   }
 
   async function openCapture(id: string, claimRevision?: number) {
@@ -69,13 +89,13 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
     setLoading(true);
     setMessage(undefined);
     setFailure(undefined);
+    setSavedCapture(undefined);
     try {
       const path = `${resource}/${id}`;
       setRecord(await captureRequest(path + (claim ? "/tomar" : ""), claim ? {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: claimRevision }),
       } : undefined));
       setDetail("datos");
-      setDocumentsOpen(false);
       setView("detalle");
       if (claim) setMessage("El expediente quedó a tu cargo.");
     } catch (error) {
@@ -101,6 +121,7 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
         return "Corrección guardada.";
       }
       setMessage(`Solicitud guardada en la bandeja común. Folio ${result.folio ?? result.caseId}.`);
+      setSavedCapture(result);
       setFormKey((key) => key + 1);
       if (canRead) setView("lista");
       return "Solicitud guardada.";
@@ -169,6 +190,10 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
           onClick={() => changeView("nueva")}>Nueva solicitud</button>}
       </nav>
       {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-4 py-3 text-sm text-teal-900">{message}</p>}
+      {message && savedCapture && includePool && canRead && (
+        <button type="button" disabled={busy} className={`${secondaryButton} mt-2`}
+          onClick={() => void openCapture(savedCapture.caseId, savedCapture.revision)}>Tomar la solicitud guardada</button>
+      )}
       {failure && <p role="alert" className="mt-3 text-sm text-red-800">{failure}</p>}
       {isLoading && <p role="status" className="mt-3 text-sm">Abriendo expediente…</p>}
       {canRead && <div hidden={view !== "lista"}>
@@ -198,42 +223,65 @@ export function CaptureWorkspace({ canRead, canCreate, includePool, initialView,
             <div>
               <h2 ref={heading} tabIndex={-1} className="break-all text-xl font-semibold">{record.folio ?? record.caseId}</h2>
               <p className="mt-1 text-sm text-slate-700">{record.clientName} · {record.entity}</p>
-              {record.closedAt && <p className="mt-1 text-sm font-semibold text-teal-900">Expediente concluido</p>}
+              <p className="mt-2 text-sm font-semibold text-teal-900">{record.closedAt ? "Expediente concluido" : "Expediente a tu cargo"}</p>
+              {missingDocuments > 0 && <p className="text-sm text-slate-700">Documentos marcados sin entregar: {missingDocuments}</p>}
             </div>
             {includePool && !record.closedAt && <ReleaseCapture disabled={busy} onRelease={release} />}
           </div>
+          <section aria-label="Avance por trámite" className="mt-4 rounded-xl border border-slate-200 bg-white px-4">
+            <h3 className="pt-3 text-base font-semibold">Avance por trámite</h3>
+            <ul className="divide-y divide-slate-200">
+              {record.procedures.map((procedure, index) => {
+                const stage = record.procedureStages?.[index] ?? "Recibido";
+                const step = nextStep[stage];
+                return (
+                  <li key={index} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <div>
+                      <p className="font-medium">{procedure}</p>
+                      <p className="text-sm text-slate-700">{stage}</p>
+                    </div>
+                    {!record.closedAt && step.label && (step.tab && includePool ? (
+                      <button type="button" disabled={busy} className={`${secondaryButton} text-sm`}
+                        onClick={() => openSection(step.tab)}>{step.label}</button>
+                    ) : !step.tab && <span className="text-sm font-medium text-slate-700">{step.label}</span>)}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
           <div role="group" aria-label="Secciones del expediente" className="mt-4 flex flex-wrap gap-2">
             {detailTabs.map(({ key, label }) => (
               <button key={key} type="button" disabled={busy} aria-pressed={detail === key}
                 className={`${secondaryButton} ${detail === key ? "bg-teal-50" : ""}`}
-                onClick={() => {
-                  setMessage(undefined);
-                  setFailure(undefined);
-                  setDetail(key);
-                }}>{label}</button>
+                onClick={() => openSection(key)}>{label}</button>
             ))}
           </div>
           <div hidden={detail !== "datos"}>
-            <CaptureForm key={record.caseId} initial={record} disabled={busy || Boolean(record.closedAt)}
+            <CaptureForm key={record.caseId} initial={record} disabled={busy || !includePool || Boolean(record.closedAt)}
               lockedProcedures={Boolean(record.procedureStages?.length)}
               onSave={(capture, id) => save(capture, id, record)} />
           </div>
-          {detail === "seguimiento" && (
-            <OperationPanel key={`seguimiento:${record.caseId}`} path={`${resource}/${record.caseId}`}
-              section="seguimiento" captureRevision={record.revision} disabled={busy}
-              onBusy={setSaving} onChanged={(previousRevision, operation) => updateOperation(record.caseId, previousRevision, operation)} />
-          )}
-          <details key={`documentos:${record.caseId}`} hidden={detail !== "datos"} className="mt-5 rounded-xl border border-slate-200 bg-white p-4"
-            onToggle={(event) => setDocumentsOpen(event.currentTarget.open)}>
-            <summary className="cursor-pointer font-semibold">Documentos y factura</summary>
-            <DocumentChecklist initial={record.documents ?? []} updatedAt={record.documentsUpdatedAt} disabled={busy || Boolean(record.closedAt)}
-              onSave={(documents) => saveDocuments(record, documents)} />
-            {documentsOpen && detail === "datos" && (
+          <div hidden={detail !== "documentos"} className="mt-5 space-y-4">
+            <DocumentChecklist key={record.caseId} initial={record.documents ?? []} updatedAt={record.documentsUpdatedAt}
+              disabled={busy || !includePool || Boolean(record.closedAt)} onSave={(documents) => saveDocuments(record, documents)} />
+            {detail === "documentos" && (
               <OperationPanel path={`${resource}/${record.caseId}`} section="archivos" captureRevision={record.revision} disabled={busy}
                 onBusy={setSaving} onChanged={(previousRevision, operation) => updateOperation(record.caseId, previousRevision, operation)} />
             )}
-          </details>
-          <AssignmentHistory key={record.caseId} resource={resource} caseId={record.caseId} />
+            {!record.closedAt && includePool && (
+              <button type="button" disabled={busy} className={secondaryButton} onClick={() => openSection("seguimiento")}>
+                Actualizar estado del trámite
+              </button>
+            )}
+          </div>
+          {detail === "seguimiento" && (
+            <>
+              <OperationPanel key={`seguimiento:${record.caseId}`} path={`${resource}/${record.caseId}`}
+                section="seguimiento" captureRevision={record.revision} disabled={busy}
+                onBusy={setSaving} onChanged={(previousRevision, operation) => updateOperation(record.caseId, previousRevision, operation)} />
+              <AssignmentHistory key={record.caseId} resource={resource} caseId={record.caseId} />
+            </>
+          )}
         </section>
       )}
     </>

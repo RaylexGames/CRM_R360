@@ -341,7 +341,7 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   assert.equal(await getStatus(route + "/" + caseId, { bearer: reviewToken }), 404);
 
   const secondId = randomUUID();
-  const multipleProcedures = [...capture.procedures, "Pago de tenencia"];
+  const multipleProcedures = [...capture.procedures, "Certificación de tenencias"];
   const second = await request(route, {
     method: "POST", bearer: token, body: { ...capture, procedures: multipleProcedures }, key: secondId,
   });
@@ -395,6 +395,19 @@ test("la API verifica tokens de acceso y aplica permisos de Gestoría", async (t
   const filtered = await request(byFolio + "&bandeja=comun", { bearer: token });
   assert.deepEqual((await filtered.json()).items.map((item) => item.caseId), [caseId]);
   assert.deepEqual(await (await request(byFolio + "&bandeja=comun", { bearer: reviewToken })).json(), { items: [], nextCursor: null });
+
+  // El cambio de día en CDMX ocurre a las 06:00 UTC en enero.
+  await database.case.update({ where: { tenantId_id: { tenantId, id: caseId } },
+    data: { createdAt: new Date("2026-01-02T05:59:59.999Z") } });
+  await database.case.update({ where: { tenantId_id: { tenantId, id: secondId } },
+    data: { createdAt: new Date("2026-01-02T06:00:00.000Z") } });
+  const onJanuarySecond = await request(route + "?fecha=2026-01-02&bandeja=comun", { bearer: token });
+  assert.equal(onJanuarySecond.status, 200);
+  assert.deepEqual((await onJanuarySecond.json()).items.map((item) => item.caseId), [secondId]);
+  const beforeMidnight = await request(byFolio + "&fecha=2026-01-01", { bearer: token });
+  assert.deepEqual((await beforeMidnight.json()).items.map((item) => item.caseId), [caseId]);
+  assert.equal(await getStatus(route + "?fecha=2026-02-30", { bearer: token }), 400);
+  assert.equal(await getStatus(route.replace(tenantId, otherId) + "?fecha=2026-01-02", { bearer: token }), 403);
 
   const claim = (id, bearer, revision = 0) => request(route + "/" + id + "/tomar", { method: "POST", bearer, body: { revision } });
   assert.equal(await getStatus(route + "/" + caseId + "/tomar", { method: "POST", bearer: reviewToken, body: { revision: 0 } }), 403);

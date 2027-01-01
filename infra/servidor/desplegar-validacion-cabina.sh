@@ -16,8 +16,15 @@ case "$r360_mode" in
 esac
 
 r360_domain=validacion.r360legal.mx
-r360_sha=893f13328ef233d9038e14e60c06788e67daaf75
-r360_archive_sha=466809eb574ebf6802aeb72a17fbc9a2e99c77ca55d6052326fe7b1b4def63b2
+r360_default_sha=893f13328ef233d9038e14e60c06788e67daaf75
+r360_default_archive_sha=466809eb574ebf6802aeb72a17fbc9a2e99c77ca55d6052326fe7b1b4def63b2
+r360_sha=${R360_RELEASE_SHA:-$r360_default_sha}
+r360_archive_sha=${R360_RELEASE_ARCHIVE_SHA:-$r360_default_archive_sha}
+if [[ ! "$r360_sha" =~ ^[a-f0-9]{40}$ || ! "$r360_archive_sha" =~ ^[a-f0-9]{64}$ ||
+      ( "$r360_sha" != "$r360_default_sha" && -z "${R360_RELEASE_ARCHIVE_SHA:-}" ) ]]; then
+  echo 'Indica la revisión completa y la huella SHA-256 de su archivo de lanzamiento.' >&2
+  exit 2
+fi
 r360_pg=postgres:17-alpine
 r360_state=/var/lib/r360/despliegues
 
@@ -94,7 +101,7 @@ r360_dir=${r360_meta[1]}
 r360_env=${r360_meta[3]}
 [[ -n "$r360_project" ]] || r360_fail 'El contenedor carece de etiquetas del proyecto Compose.'
 [[ -d "$r360_dir" ]] || r360_fail "El directorio registrado por Compose ya no existe ($r360_dir)."
-r360_stage='descargar el código de Gestoría y Cabina'
+r360_stage='descargar el código de la versión de validación'
 printf 'Descargando la versión %s.\n' "$r360_tag"
 curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 --max-time 120 \
   "https://codeload.github.com/RaylexGames/CRM_R360/tar.gz/$r360_sha" -o "$r360_tmp/fuente.tar.gz"
@@ -417,6 +424,11 @@ curl --fail --silent --show-error --noproxy "*" --resolve "$r360_domain:443:127.
   "https://$r360_domain/asistencia" -o "$r360_tmp/asistencia.html"
 grep -q 'Asistencia Legal' "$r360_tmp/asistencia.html"
 grep -q 'Inicia sesión para trabajar en Cabina' "$r360_tmp/asistencia.html"
+if [[ -f "$r360_tmp/source/apps/web/app/(workspace)/mediacion/page.tsx" ]]; then
+  curl --fail --silent --show-error --noproxy "*" --resolve "$r360_domain:443:127.0.0.1" --max-time 8 \
+    "https://$r360_domain/mediacion" -o "$r360_tmp/mediacion.html"
+  grep -q 'Inicia sesión para abrir Mediación' "$r360_tmp/mediacion.html"
+fi
 for r360_service in api web; do
   r360_running=$("${r360_compose[@]}" ps -q "$r360_service")
   r360_running_sha=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$r360_running")
@@ -428,4 +440,4 @@ r360_env_changed=1
 mv -f -- "$r360_new_env" "$r360_env"
 r360_switched=0
 r360_env_changed=0
-printf 'GESTORÍA Y CABINA PUBLICADAS EN VALIDACIÓN\nhttps://%s/\nVersión %s\nRespaldo privado %s\n' "$r360_domain" "$r360_sha" "$r360_release"
+printf 'R360 PUBLICADO EN VALIDACIÓN\nhttps://%s/\nVersión %s\nRespaldo privado %s\n' "$r360_domain" "$r360_sha" "$r360_release"

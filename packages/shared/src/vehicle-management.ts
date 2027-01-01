@@ -14,6 +14,9 @@ export const vehicleProcedureTypes = [
   "Acta de extravío",
   "Renovación de placas",
   "Acompañamiento a dependencia de gobierno",
+  "Certificación de tenencias",
+  "Servicio a domicilio",
+  "Pago de multas o infracciones",
 ] as const;
 
 // GESTORIA!E75:E84
@@ -66,7 +69,7 @@ export const vehicleManagementEntities = [
   "Zacatecas",
 ] as const;
 
-export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", "usuario"] as const;
+export const vehicleManagementPaymentSources = ["cliente corporativo", "fondo", "usuario", "financiado"] as const;
 export const vehicleManagementClientTypeSchema = z.enum(["fisica", "moral"]);
 export type VehicleManagementClientType = z.infer<typeof vehicleManagementClientTypeSchema>;
 
@@ -118,6 +121,7 @@ export const vehicleManagementFolioSchema = z.string().regex(/^GV-[0-9]{4}-[0-9]
 export const vehicleManagementReferenceSchema = z.string().trim().toUpperCase()
   .pipe(z.union([vehicleManagementFolioSchema, z.uuid()]));
 export const vehicleManagementSearchTextSchema = z.string().trim().min(2).max(120);
+export const vehicleManagementOpeningDateSchema = z.iso.date().refine((date) => !date.startsWith("0000-"));
 export const vehicleManagementSearchSectionSchema = z.enum(["todos", "cliente", "vehiculo", "tramite"]);
 export type VehicleManagementSearchSection = z.infer<typeof vehicleManagementSearchSectionSchema>;
 

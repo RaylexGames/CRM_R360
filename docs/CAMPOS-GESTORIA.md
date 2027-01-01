@@ -2,7 +2,7 @@
 
 Referencia operativa del CRM Legal R360. Los rangos pertenecen a la hoja `GESTORIA` de [DESARROLLO SISTEMA V2.xlsx](<fuentes/DESARROLLO SISTEMA V2.xlsx>). La versión recibida añade «REASIGNACIÓN» en `C25`. Esta matriz acompaña el flujo funcional y describe qué captura cada persona y qué completa el sistema. [Trazabilidad del proyecto](REQUIREMENTS.md)
 
-Las pestañas siguen el orden habitual de trabajo. En **Datos del expediente** se revisan y completan los datos de la solicitud. En **Documentos** se registra lo recibido y se adjuntan archivos. En **Seguimiento** se actualizan los estados de cada trámite, se registran pagos y se concluye el expediente. Se puede volver a cualquiera de las pestañas durante la gestión.
+La ficha muestra el responsable, el estado y la siguiente acción de cada trámite. En **Datos del expediente** se revisan y completan los datos de la solicitud. En **Documentos** se registra lo recibido y se adjuntan archivos. En **Seguimiento** se actualizan los estados de cada trámite, se registran pagos y se concluye el expediente. Se puede volver a cualquiera de las pestañas durante la gestión.
 
 ## Alta de solicitud
 
@@ -12,19 +12,19 @@ Las pestañas siguen el orden habitual de trabajo. En **Datos del expediente** s
 | Fecha de apertura | A14:C14 | El sistema registra la fecha. La bandeja la muestra en horario de Ciudad de México. | Sí |
 | Tipo de cliente, nombre, ID, RFC, CURP | A5:C10 | Persona física por captura manual. Persona moral desde catálogo con ID y RFC autocompletados. La hoja prevé ID generado y campo CURP habilitado para persona física. | El alta distingue persona física (nombre y CURP) y moral (razón social y RFC manuales). Los expedientes anteriores pueden clasificarse desde su ficha. Pendientes los ID y el catálogo con autocompletado. |
 | Persona que reporta, teléfono, correo | A11:D13 | El teléfono de 10 dígitos es requerido en la captura inicial. Nombre y correo de quien reporta se habilitan bajo datos de contacto. | Sí |
-| Tipo de pago de derechos y observación | A15:C16 | Campo opcional de catálogo con cliente corporativo, fondo o usuario. Observación libre en la misma sección. | Sí |
-| Número y tipos de trámites | A20:C21, A75:A86 | Seleccionar directamente de 1 a 6 entre los 12 tipos. La selección determina la cantidad y se conserva en el expediente. | Sí |
+| Tipo de pago de derechos y observación | A15:C16 y revisión operativa del 11 de diciembre | Campo opcional con cliente corporativo, fondo, usuario o financiado. Observación libre en la misma sección. | Sí |
+| Número y tipos de trámites | A20:C21, A75:A86 y revisión operativa del 11 de diciembre | Seleccionar directamente de 1 a 6. El listado incluye Certificación de tenencias, Servicio a domicilio y Pago de multas o infracciones. | Sí |
 | Estado y municipio | A23:B24, C75:C106 | Seleccionar un estado entre las 32 entidades. El municipio se elige de un catálogo dependiente del estado. | Estado disponible. Municipio pendiente. |
 | Serie o VIN y placa | A28:B29 | Serie o VIN requerido. Placa opcional. | Sí |
 | Marca, modelo, año y propietario | A30:B34 | Campos opcionales desplegables. Año de cuatro dígitos. Las dos filas de propietario se representan con un campo hasta confirmar su significado. | Sí |
 
-La captura rápida pide nombre del cliente, teléfono, serie o VIN, entidad y al menos un trámite. El resto queda a la vista cuando el operador expande la sección correspondiente. Puede volver a la bandeja y retomar el borrador mientras siga en la misma página.
+La captura se organiza en **Alta de expediente**, **Datos del vehículo** y **Trámites solicitados**. Se puede abrir cada apartado en cualquier orden. Si falta un dato obligatorio, el formulario abre el apartado correspondiente. Después de guardar, cualquier usuario con permisos de toma puede continuar desde **Tomar la solicitud guardada**.
 
 ## Bandeja, asignación y corrección
 
 | Campo o control | Fuente | Captura y regla | Disponible en esta entrega |
 | --- | --- | --- | --- |
-| Folio, fecha, entidad y trámites | A4, A14, A17, A20:C23 | Buscar por folio exacto o identificador existente. Filtrar todos, propios o disponibles. En la bandeja común se muestra el resumen operativo. El gestor responsable ve el nombre del cliente. | Sí |
+| Folio, fecha, entidad y trámites | A4, A14, A17, A20:C23 y revisión operativa del 11 de diciembre | Buscar por texto, folio o identificador y filtrar por fecha de apertura en Ciudad de México. Filtrar todos, propios o disponibles. La bandeja común muestra el resumen operativo. El gestor responsable ve el nombre del cliente. | Sí |
 | Gestor asignado | A25:C25 | El gestor autorizado toma una solicitud de la bandeja común. La solicitud sale de **Disponibles** y aparece en **Mis expedientes** del responsable. **Todos** combina los propios con los disponibles para ese gestor. El sistema registra responsable, acción y hora. | Sí |
 | Liberación y reasignación | A25:C25, A59:C60 | **Liberar expediente** advierte que otro gestor podrá tomarlo y exige un motivo y confirmación. El expediente vuelve a **Disponibles** con los datos, documentos y avances guardados. **Historial de asignación** muestra fecha, acción y motivo, e indica si el movimiento fue propio o de otro gestor. | Liberación y nueva toma disponibles. Pendientes transferencia directa y rescate por Supervisión. |
 | Datos del expediente | A7:A16, A20:A24, A28:A34 | El responsable corrige los campos ya habilitados. La revisión detecta cambios simultáneos y protege contra el guardado de una ficha desactualizada. | Sí |

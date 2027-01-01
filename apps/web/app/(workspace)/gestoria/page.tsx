@@ -34,7 +34,7 @@ export default async function VehicleManagementPage({ searchParams }: {
         </section>
       ) : access.status === "demo" ? (
         <>
-          <p className="mt-2 text-slate-700">Valida la captura de una persona física con datos ficticios. Este formulario no envía ni guarda los datos.</p>
+          <p className="mt-2 text-slate-700">Prueba el formulario con datos ficticios. La demostración no guarda solicitudes.</p>
           <CaptureForm />
         </>
       ) : panel ? (

@@ -41,13 +41,19 @@ test("valida una captura sintética de Gestoría sin guardar datos", async ({ pa
   await expect(page.getByLabel("RFC", { exact: true })).toHaveCount(0);
   await page.getByLabel("Teléfono de quien reporta").fill("0000000001");
   await page.getByLabel("Correo electrónico").fill("reportante@example.test");
-  await page.getByLabel("Tipo de pago de derechos").selectOption("fondo");
+  await page.getByLabel("Tipo de pago de derechos").selectOption("financiado");
+  await expect(page.getByLabel("Serie o VIN")).toBeHidden();
+  await page.getByRole("button", { name: "Validar captura" }).click();
+  await expect(page.getByLabel("Serie o VIN")).toBeVisible();
   await page.getByLabel("Serie o VIN").fill("VIN-FICTICIO");
   await page.getByLabel("Año del vehículo").fill("2020");
   await page.getByLabel("Entidad", { exact: true }).selectOption("CDMX");
   await page.getByRole("button", { name: "Validar captura" }).click();
   await expect(page.getByRole("status")).toHaveText("Selecciona entre uno y seis trámites.");
+  await expect(page.getByRole("group", { name: "Trámites solicitados" }).getByRole("checkbox").first()).toBeFocused();
   await page.getByLabel("Cambio de propietario").check();
+  await page.getByLabel("Certificación de tenencias").check();
+  await expect(page.getByText("2 de 6 seleccionados.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Validar captura" }).click();
   await expect(page.getByRole("status")).toHaveText("Captura válida. Los datos no se guardaron.");
 

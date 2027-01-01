@@ -24,6 +24,7 @@ export type CaptureListFilter = {
   reference?: string;
   search?: string;
   searchSection?: VehicleManagementSearchSection;
+  openingDate?: string;
   reviewAccess?: boolean;
 };
 
@@ -276,10 +277,16 @@ export class VehicleManagementService {
     if (!filter.tray && includePool) visibility.push(unassigned);
     const reference = filter.reference;
     const byFolio = reference?.startsWith("GV-");
+    const [openingDay] = filter.openingDate ? await client.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT
+        ${filter.openingDate}::date::timestamp AT TIME ZONE 'America/Mexico_City' AS start,
+        (${filter.openingDate}::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City' AS end
+    ` : [];
     const rows = await client.case.findMany({
       where: {
         tenantId,
         service: CaseServiceKind.VEHICLE_MANAGEMENT,
+        ...(openingDay && { createdAt: { gte: openingDay.start, lt: openingDay.end } }),
         ...(reference && !byFolio ? { id: reference.toLowerCase() } : {}),
         vehicleManagementCapture: { is: {
           ...(reviewTray ? { awaitingReview: true } : { OR: visibility }),
